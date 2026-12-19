@@ -1,13 +1,13 @@
 ///|
 /// A compiled character class, equivalent to the `/^[...]/i?` regexps PEG.js
 /// generates. It tests a single UTF-16 code unit.
-pub struct ClassMatcher {
+struct ClassMatcher {
   /// Sorted, merged, inclusive code-unit ranges.
-  priv ranges : Array[(Int32, Int32)]
+  ranges : Array[(Int32, Int32)]
   /// Membership of the ASCII code units, one bit per unit.
-  priv ascii : FixedArray[UInt64]
-  priv inverted : Bool
-  priv ignore_case : Bool
+  ascii : FixedArray[UInt64]
+  inverted : Bool
+  ignore_case : Bool
 }
 
 ///|
