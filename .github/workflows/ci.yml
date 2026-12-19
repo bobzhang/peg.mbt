@@ -32,12 +32,15 @@ jobs:
       - name: Check (all targets)
         run: moon check --deny-warn --target all
 
-      - name: Formatting and interfaces are up to date
+      - name: Formatting is up to date
         if: matrix.os == 'ubuntu-latest'
+        run: moon fmt --check
+
+      - name: Interfaces are up to date
+        if: matrix.os == 'ubuntu-latest' && matrix.moonbit == 'pre-release'
         run: |
-          moon fmt --check
           moon info
-          git diff --exit-code
+          git diff --exit-code -- '*.mbti'
 
       - name: Test (all targets)
         run: moon test --target all

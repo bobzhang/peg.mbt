@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/peg/runtime"
 
 import {
@@ -90,9 +90,7 @@ pub(all) struct CacheEntry[T] {
   expectations : Array[Expectation]
 }
 
-pub struct ClassMatcher {
-  // private fields
-}
+type ClassMatcher
 pub fn ClassMatcher::matches(Self, Int32) -> Bool
 pub fn ClassMatcher::matches_at(Self, String, Int32) -> Bool
 pub fn ClassMatcher::new(ArrayView[ClassPart], inverted~ : Bool, ignore_case~ : Bool) -> Self

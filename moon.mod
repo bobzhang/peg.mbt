@@ -15,6 +15,6 @@ description = "A MoonBit port of PEG.js: parser generator for MoonBit"
 warnings = "-implicit_impl_as_method"
 
 import {
-  "moonbitlang/x@0.5.9",
-  "moonbitlang/async@0.22.10",
+  "moonbitlang/x@0.5.10",
+  "moonbitlang/async@0.22.11",
 }
