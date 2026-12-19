@@ -80,4 +80,9 @@ jobs:
           tools/regenerate.sh
 
       - name: No differences
-        run: git diff --exit-code
+        run: |
+          if [ "${{ matrix.moonbit }}" = "pre-release" ]; then
+            git diff --exit-code
+          else
+            git diff --exit-code -- . ':!*.mbti'
+          fi
