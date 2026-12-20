@@ -15,7 +15,7 @@ fn part_code(s : String) -> Int32 {
   if s.length() == 0 {
     -1
   } else {
-    s.code_unit_at(0).to_int()
+    s[0].to_int()
   }
 }
 
@@ -153,5 +153,5 @@ pub fn ClassMatcher::matches_at(
   input : String,
   pos : Int32,
 ) -> Bool {
-  pos < input.length() && self.matches(input.code_unit_at(pos).to_int())
+  pos < input.length() && self.matches(input[pos].to_int())
 }

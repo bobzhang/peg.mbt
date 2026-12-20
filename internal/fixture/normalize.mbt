@@ -6,9 +6,9 @@
 fn normalize_string(s : String) -> String {
   let sb = StringBuilder()
   for i = 0; i < s.length(); {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length() {
-      let d = s.code_unit_at(i + 1).to_int()
+      let d = s[i + 1].to_int()
       if d >= 0xDC00 && d <= 0xDFFF {
         sb.write_view(s[i:i + 2])
         continue i + 2

@@ -3,10 +3,10 @@
 ///|
 fn has_lone_surrogate(s : String) -> Bool {
   for i = 0; i < s.length(); {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     if c >= 0xD800 && c <= 0xDBFF {
       if i + 1 < s.length() {
-        let d = s.code_unit_at(i + 1).to_int()
+        let d = s[i + 1].to_int()
         if d >= 0xDC00 && d <= 0xDFFF {
           continue i + 2
         }
@@ -34,7 +34,7 @@ pub fn string_literal(s : String) -> String {
         sb.write_string(", ")
       }
       sb.write_string("0x")
-      sb.write_string(s.code_unit_at(i).to_int().to_string(radix=16))
+      sb.write_string(s[i].to_int().to_string(radix=16))
     }
     sb.write_string("])")
     return sb.to_string()

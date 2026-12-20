@@ -292,7 +292,7 @@ fn meta_actions(init : Ctx) -> Array[@runtime.ActionFn[Meta]] {
       let begin = str_of(ctx.args[0])
       let end = str_of(ctx.args[1])
       // `charCodeAt(0)` of "" is NaN, which compares false.
-      if begin != "" && end != "" && begin.code_unit_at(0) > end.code_unit_at(0) {
+      if begin != "" && end != "" && begin[0] > end[0] {
         ctx.error("Invalid character range: " + ctx.text() + ".")
       }
       Arr([Str(begin), Str(end)])
@@ -310,7 +310,7 @@ fn meta_actions(init : Ctx) -> Array[@runtime.ActionFn[Meta]] {
       let digits = str_of(ctx.args[0])
       let mut code = 0
       for i in 0..<digits.length() {
-        let c = digits.code_unit_at(i).to_int()
+        let c = digits[i].to_int()
         let d = if c >= '0' && c <= '9' {
           c - '0'
         } else if c >= 'a' && c <= 'f' {

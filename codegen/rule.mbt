@@ -215,7 +215,7 @@ fn RuleCompiler::compile(
         if lit.length() > 1 {
           "@runtime.starts_with_at(input, state.curr_pos, \u{E000}peg_c\{bc[ip + 1]})"
         } else {
-          "@runtime.code_unit_is(input, state.curr_pos, \{lit.code_unit_at(0).to_int()})"
+          "@runtime.code_unit_is(input, state.curr_pos, \{lit[0].to_int()})"
         },
         1,
       )

@@ -89,7 +89,7 @@ fn escape_controls(sb : StringBuilder, c : Int32) -> Unit {
 fn literal_escape(s : String) -> String {
   let sb = StringBuilder()
   for i in 0..<s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     match c {
       '\\' => sb.write_string("\\\\")
       '"' => sb.write_string("\\\"")
@@ -103,7 +103,7 @@ fn literal_escape(s : String) -> String {
 fn class_escape(s : String) -> String {
   let sb = StringBuilder()
   for i in 0..<s.length() {
-    let c = s.code_unit_at(i).to_int()
+    let c = s[i].to_int()
     match c {
       '\\' => sb.write_string("\\\\")
       ']' => sb.write_string("\\]")
