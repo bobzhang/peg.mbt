@@ -231,7 +231,7 @@ fn actions_factory(
     let params = f.params.map(p => p + " : \u{E001}PegValue").join(", ")
     // Code using `ctx` gets a context that also exposes its labels.
     let rebind = if !f.params.is_empty() && f.body.contains("ctx") {
-      "\n      let ctx = @runtime.ActionContext::new(ctx.state, [" +
+      "\n      let ctx = @runtime.ActionContext(ctx.state, [" +
       f.params.map(string_literal).join(", ") +
       "][:], [" +
       f.params.join(", ") +
@@ -269,7 +269,7 @@ fn speed_parser(
   for i, c in program.classes {
     lines.push("///|")
     lines.push(
-      "let \u{E000}peg_r\{i} : @runtime.ClassMatcher = @runtime.ClassMatcher::new(\{class_parts_literal(c.parts)}, inverted=\{bool_literal(c.inverted)}, ignore_case=\{bool_literal(c.ignore_case)})",
+      "let \u{E000}peg_r\{i} : @runtime.ClassMatcher = @runtime.ClassMatcher(\{class_parts_literal(c.parts)}, inverted=\{bool_literal(c.inverted)}, ignore_case=\{bool_literal(c.ignore_case)})",
     )
     lines.push("")
   }
@@ -309,7 +309,7 @@ fn speed_parser(
   lines.push("  features=" + features_literal(program.features) + ",")
   lines.push("  run=(state, start) => {")
   lines.push(
-    "    let p = \u{E001}PegParser::{ state, actions: \u{E000}peg_actions(@runtime.ActionContext::new(state, [][:], [][:])) }",
+    "    let p = \u{E001}PegParser::{ state, actions: \u{E000}peg_actions(@runtime.ActionContext(state, [][:], [][:])) }",
   )
   lines.push("    state.begin()")
   lines.push("    match start {")
