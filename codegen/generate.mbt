@@ -29,7 +29,7 @@ fn type_prefix(prefix : String) -> String {
   if prefix == "" {
     return ""
   }
-  let c = prefix.code_unit_at(0).to_int()
+  let c = prefix[0].to_int()
   let first = if c >= 'a' && c <= 'z' { c - 32 } else { c }
   first.unsafe_to_char().to_string() +
   prefix.unsafe_substring(start=1, end=prefix.length())
@@ -95,7 +95,7 @@ pub fn is_valid_label(name : String) -> Bool {
     return false
   }
   for i in 0..<name.length() {
-    let c = name.code_unit_at(i).to_int()
+    let c = name[i].to_int()
     let ok = (c >= 'a' && c <= 'z') ||
       c == '_' ||
       (i > 0 && ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))

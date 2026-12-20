@@ -37,7 +37,7 @@ pub fn starts_with_at(input : String, pos : Int32, lit : String) -> Bool {
     return false
   }
   for i in 0..<lit.length() {
-    if input.code_unit_at(pos + i) != lit.code_unit_at(i) {
+    if input[pos + i] != lit[i] {
       return false
     }
   }
@@ -47,7 +47,7 @@ pub fn starts_with_at(input : String, pos : Int32, lit : String) -> Bool {
 ///|
 /// Whether the code unit at `pos` is `unit` (`input.charCodeAt(pos) === unit`).
 pub fn code_unit_is(input : String, pos : Int32, unit : Int32) -> Bool {
-  pos < input.length() && input.code_unit_at(pos).to_int() == unit
+  pos < input.length() && input[pos].to_int() == unit
 }
 
 ///|

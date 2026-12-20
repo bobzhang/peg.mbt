@@ -146,7 +146,7 @@ const blocks = {
     create_node(Class(parts~, inverted=!(inverted is Null), ignore_case=!(ignoreCase is Null)))`,
   'if ( begin.charCodeAt( 0 ) > end.charCodeAt( 0 ) )\n\n            error( "Invalid character range: " + text() + "." );\n\n        return [ begin, end ];': `
     let (b, e) = (str(begin), str(end))
-    if b != "" && e != "" && b.code_unit_at(0) > e.code_unit_at(0) {
+    if b != "" && e != "" && b[0] > e[0] {
       ctx.error("Invalid character range: " + ctx.text() + ".")
     }
     Arr([begin, end])`,

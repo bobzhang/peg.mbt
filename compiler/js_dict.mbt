@@ -36,14 +36,12 @@ fn[V] JsDict::get(self : JsDict[V], key : String) -> V? {
 ///|
 /// Parses `key` as a JavaScript array index (canonical decimal < 2^32 - 1).
 fn array_index(key : String) -> Int64? {
-  if key == "" ||
-    key.length() > 10 ||
-    (key.length() > 1 && key.code_unit_at(0) == '0') {
+  if key == "" || key.length() > 10 || (key.length() > 1 && key[0] == '0') {
     return None
   }
   let mut n = 0L
   for i in 0..<key.length() {
-    let c = key.code_unit_at(i).to_int()
+    let c = key[i].to_int()
     if c < '0'.to_int() || c > '9'.to_int() {
       return None
     }

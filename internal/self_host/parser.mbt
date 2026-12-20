@@ -280,7 +280,7 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
       )
 
       let (b, e) = (str(begin), str(end))
-      if b != "" && e != "" && b.code_unit_at(0) > e.code_unit_at(0) {
+      if b != "" && e != "" && b[0] > e[0] {
         ctx.error("Invalid character range: " + ctx.text() + ".")
       }
       Arr([begin, end])

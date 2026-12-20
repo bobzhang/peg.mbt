@@ -54,9 +54,9 @@ fn is_case_ignorable(cp : Int32) -> Bool {
 /// Decodes the code point starting at code unit `i`, returning it with its
 /// width in code units. Lone surrogates decode as themselves.
 fn code_point_at(s : StringView, i : Int32) -> (Int32, Int32) {
-  let c = s.code_unit_at(i).to_int()
+  let c = s[i].to_int()
   if c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length() {
-    let d = s.code_unit_at(i + 1).to_int()
+    let d = s[i + 1].to_int()
     if d >= 0xDC00 && d <= 0xDFFF {
       return ((c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000, 2)
     }
@@ -67,9 +67,9 @@ fn code_point_at(s : StringView, i : Int32) -> (Int32, Int32) {
 ///|
 /// Decodes the code point ending just before code unit `i`.
 fn code_point_before(s : StringView, i : Int32) -> (Int32, Int32) {
-  let d = s.code_unit_at(i - 1).to_int()
+  let d = s[i - 1].to_int()
   if d >= 0xDC00 && d <= 0xDFFF && i >= 2 {
-    let c = s.code_unit_at(i - 2).to_int()
+    let c = s[i - 2].to_int()
     if c >= 0xD800 && c <= 0xDBFF {
       return ((c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000, 2)
     }
@@ -180,8 +180,8 @@ pub fn js_case_variants_any(ch : Int32, f : (Int32) -> Bool) -> Bool {
 pub fn js_compare(a : String, b : String) -> Int32 {
   let n = if a.length() < b.length() { a.length() } else { b.length() }
   for i in 0..<n {
-    let x = a.code_unit_at(i)
-    let y = b.code_unit_at(i)
+    let x = a[i]
+    let y = b[i]
     if x != y {
       return if x < y { -1 } else { 1 }
     }

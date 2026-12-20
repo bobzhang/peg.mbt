@@ -60,7 +60,7 @@ pub fn PosCache::pos(self : PosCache, offset : Int32) -> Pos {
       let mut line = line0
       let mut column = column0
       while p < offset {
-        if p < self.input.length() && self.input.code_unit_at(p) == '\n' {
+        if p < self.input.length() && self.input[p] == '\n' {
           line += 1
           column = 1
         } else {
