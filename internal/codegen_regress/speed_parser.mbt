@@ -22,11 +22,11 @@ fn speed_peg_actions(
 ) -> Speed_PegActions raise {
   Speed_PegActions::{
     f0: fn(x : Speed_PegValue) -> Bool raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["x"][:], [x][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["x"][:], [x][:])
       @runtime.truthy((fn() raise { ctx.label("x") is Str("a") })())
     },
     f1: fn(x : Speed_PegValue, y : Speed_PegValue) -> Speed_PegValue raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["x", "y"][:], [x, y][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["x", "y"][:], [x, y][:])
 
       Arr([ctx.label("x"), ctx.label("y"), Str("")])
     },
@@ -134,9 +134,7 @@ let speed_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = Speed_PegParser::{
         state,
-        actions: speed_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: speed_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

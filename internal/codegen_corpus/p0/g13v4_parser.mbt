@@ -78,9 +78,7 @@ let g13v4_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G13v4_PegParser::{
         state,
-        actions: g13v4_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g13v4_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

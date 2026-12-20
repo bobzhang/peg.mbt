@@ -55,7 +55,7 @@ fn arr_of(v : MValue) -> Array[MValue] {
 
 ///|
 fn node_value(ctx : Ctx, kind : @ast.Kind) -> MValue raise {
-  Custom(N(@ast.Node::new(kind, ctx.location())))
+  Custom(N(@ast.Node(kind, ctx.location())))
 }
 
 ///|
@@ -127,9 +127,7 @@ fn meta_actions(init : Ctx) -> Array[@runtime.ActionFn[Meta]] {
       } else {
         None
       }
-      Custom(
-        G(@ast.Grammar::new(initializer, rules, comment_list, ctx.location())),
-      )
+      Custom(G(@ast.Grammar(initializer, rules, comment_list, ctx.location())))
     },
     // 1: Initializer
     ctx => Custom(I({ code: str_of(ctx.args[0]), location: ctx.location(), })),
@@ -139,12 +137,12 @@ fn meta_actions(init : Ctx) -> Array[@runtime.ActionFn[Meta]] {
       let display_name = ctx.args[1]
       let mut expression = node_of(ctx.args[2])
       if display_name.truthy() {
-        expression = @ast.Node::new(
+        expression = @ast.Node(
           Named(name=str_of(display_name), expression),
           ctx.location(),
         )
       }
-      Custom(R(@ast.Rule::new(name, expression, ctx.location())))
+      Custom(R(@ast.Rule(name, expression, ctx.location())))
     },
     // 3: ChoiceExpression
     ctx => {

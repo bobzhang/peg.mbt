@@ -2991,16 +2991,15 @@ let example_cases : Array[(String, String, String)] = [
 test "example grammars compile to the same programs as PEG.js" {
   for c in example_cases {
     let (name, source, expected_text) = c
-    let session : @compiler.Session[Unit] = @compiler.Session::new(parser=(
-      input,
-      _,
-    ) => @parser.parse(input))
+    let session : @compiler.Session[Unit] = @compiler.Session(parser=(input, _) => {
+      @parser.parse(input)
+    })
     let captured : Ref[@bytecode.Program?] = Ref(None)
     session.backend = (grammar, session, options) => {
       captured.val = Some(@compiler.program_of(grammar, session, options))
       @vm.Parser::from_fn((_, _, _) => Undefined)
     }
-    @compiler.compile(@parser.parse(source), session, @compiler.Options::new())
+    @compiler.compile(@parser.parse(source), session, @compiler.Options())
     |> ignore
     let p = captured.val.unwrap()
     let actual : Json = {

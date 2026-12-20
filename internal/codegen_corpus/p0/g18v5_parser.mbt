@@ -21,7 +21,7 @@ fn g18v5_peg_actions(
 }
 
 ///|
-let g18v5_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let g18v5_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char("a")],
   inverted=false,
   ignore_case=true,
@@ -111,9 +111,7 @@ let g18v5_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G18v5_PegParser::{
         state,
-        actions: g18v5_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g18v5_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

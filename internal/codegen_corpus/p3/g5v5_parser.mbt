@@ -30,7 +30,7 @@ let g5v5_peg_c1 : String = "\r"
 let g5v5_peg_c2 : String = "\n"
 
 ///|
-let g5v5_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let g5v5_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
@@ -438,9 +438,7 @@ let g5v5_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G5v5_PegParser::{
         state,
-        actions: g5v5_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g5v5_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

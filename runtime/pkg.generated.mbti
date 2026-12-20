@@ -72,13 +72,13 @@ pub struct ActionContext[T] {
   params : ArrayView[String]
   args : ArrayView[Value[T]]
 }
+pub fn[T] ActionContext::ActionContext(State[T], ArrayView[String], ArrayView[Value[T]]) -> Self[T]
 pub fn[T, R] ActionContext::error(Self[T], String, location? : Location) -> R raise
 pub fn[T, R] ActionContext::expected(Self[T], String, location? : Location) -> R raise
 pub fn[T] ActionContext::input(Self[T]) -> String
 pub fn[T] ActionContext::label(Self[T], String) -> Value[T] raise ReferenceError
 pub fn[T] ActionContext::label_opt(Self[T], String) -> Value[T]?
 pub fn[T] ActionContext::location(Self[T]) -> Location raise
-pub fn[T] ActionContext::new(State[T], ArrayView[String], ArrayView[Value[T]]) -> Self[T]
 pub fn[T] ActionContext::offset(Self[T]) -> Int32 raise
 pub fn[T] ActionContext::options(Self[T]) -> Map[String, Value[T]]
 pub fn[T] ActionContext::range(Self[T]) -> (Int32, Int32) raise
@@ -91,9 +91,9 @@ pub(all) struct CacheEntry[T] {
 }
 
 type ClassMatcher
+pub fn ClassMatcher::ClassMatcher(ArrayView[ClassPart], inverted~ : Bool, ignore_case~ : Bool) -> Self
 pub fn ClassMatcher::matches(Self, Int32) -> Bool
 pub fn ClassMatcher::matches_at(Self, String, Int32) -> Bool
-pub fn ClassMatcher::new(ArrayView[ClassPart], inverted~ : Bool, ignore_case~ : Bool) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ClassPart {
@@ -153,8 +153,8 @@ pub struct PosCache {
   details : Map[Int32, (Int32, Int32)]
   filename : String?
 }
+pub fn PosCache::PosCache(String, filename? : String) -> Self
 pub fn PosCache::location(Self, Int32, Int32) -> Location
-pub fn PosCache::new(String, filename? : String) -> Self
 pub fn PosCache::pos(Self, Int32) -> Pos
 
 #derive(Eq, @debug.Debug)
@@ -174,6 +174,7 @@ pub(all) struct State[T] {
   features : Features
   // private fields
 }
+pub fn[T] State::State(String, options~ : Map[String, Value[T]], features~ : Features, tracer? : Tracer[T]) -> Self[T]
 pub fn[T] State::begin(Self[T]) -> Unit
 pub fn[T] State::cache_lookup(Self[T], Int32) -> CacheEntry[T]?
 pub fn[T] State::cache_store(Self[T], Int32, Int32, Slot[T], Array[Expectation]) -> Unit
@@ -181,7 +182,6 @@ pub fn[T] State::compute_location(Self[T], Int32, Int32) -> Location
 pub fn[T] State::end(Self[T], Bool) -> Unit
 pub fn[T] State::expect(Self[T], Expectation) -> Unit
 pub fn[T] State::finish(Self[T], Slot[T]) -> Value[T] raise
-pub fn[T] State::new(String, options~ : Map[String, Value[T]], features~ : Features, tracer? : Tracer[T]) -> Self[T]
 pub fn[T] State::rule_expects(Self[T], Expectation) -> Unit
 pub fn[T] State::trace(Self[T], TraceType, String, Int32, result? : Slot[T]) -> Unit raise
 

@@ -3,11 +3,10 @@
 /// options used to build the frozen meta parser, must reproduce its program.
 test "compiler reproduces the frozen meta-grammar program" {
   let grammar = @parser.parse(@parser.meta_grammar_source)
-  let session : @compiler.Session[Unit] = @compiler.Session::new(parser=(
-    input,
-    _,
-  ) => @parser.parse(input))
-  let options : @compiler.Options[Unit] = @compiler.Options::new(features={
+  let session : @compiler.Session[Unit] = @compiler.Session(parser=(input, _) => {
+    @parser.parse(input)
+  })
+  let options : @compiler.Options[Unit] = @compiler.Options(features={
     "offset": false,
     "range": false,
     "expected": false,

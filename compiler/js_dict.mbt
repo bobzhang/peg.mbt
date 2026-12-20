@@ -12,7 +12,7 @@ priv struct JsDict[V] {
 }
 
 ///|
-fn[V] JsDict::new() -> JsDict[V] {
+fn[V] JsDict::JsDict() -> JsDict[V] {
   { map: {}, }
 }
 

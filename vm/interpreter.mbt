@@ -146,7 +146,7 @@ fn[T] Run::call_function(
   params : ArrayView[String],
   args : Array[Value[T]],
 ) -> Value[T] raise {
-  let ctx = @runtime.ActionContext::new(self.state, params, args[:])
+  let ctx = @runtime.ActionContext(self.state, params, args[:])
   self.functions[index](ctx)
 }
 
@@ -503,7 +503,7 @@ fn[T] Machine::run(
       // The initializer runs per parse, after start rule validation. Its
       // bindings take precedence over the static ones.
       let dynamic = match self.initializer {
-        Some(init) => init(@runtime.ActionContext::new(state, [][:], [][:]))
+        Some(init) => init(@runtime.ActionContext(state, [][:], [][:]))
         None => Map([])
       }
       let functions = []
@@ -573,7 +573,7 @@ pub fn[T] Parser::from_program(
     }),
   })
   let classes = program.classes.map(c => {
-    @runtime.ClassMatcher::new(
+    @runtime.ClassMatcher(
       c.parts[:],
       inverted=c.inverted,
       ignore_case=c.ignore_case,

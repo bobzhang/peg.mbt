@@ -42,7 +42,7 @@ const initializer = `
 
   // Creates an AST node at the current location.
   fn create_node(kind : @ast.Kind) -> PegValue raise {
-    Custom(N(@ast.Node::new(kind, ctx.location())))
+    Custom(N(@ast.Node(kind, ctx.location())))
   }
 `;
 
@@ -63,16 +63,16 @@ const blocks = {
     } else {
       None
     }
-    Custom(G(@ast.Grammar::new(init, rule_list, comment_list, ctx.location())))`,
+    Custom(G(@ast.Grammar(init, rule_list, comment_list, ctx.location())))`,
   'return createNode( "initializer", { code } );': `
     Custom(I({ code: str(code), location: ctx.location() }))`,
   'if ( displayName )\n\n            expression = createNode( "named", {\n                name: displayName,\n                expression: expression,\n            } );\n\n        return createNode( "rule", { name, expression } );': `
     let expression = if displayName.truthy() {
-      @ast.Node::new(Named(name=str(displayName), node(expression)), ctx.location())
+      @ast.Node(Named(name=str(displayName), node(expression)), ctx.location())
     } else {
       node(expression)
     }
-    Custom(R(@ast.Rule::new(str(name), expression, ctx.location())))`,
+    Custom(R(@ast.Rule(str(name), expression, ctx.location())))`,
   'if ( tail.length === 0 ) return head;\n\n        return createNode( "choice", {\n            alternatives: [ head ].concat( tail ),\n        } );': `
     if arr(tail).is_empty() {
       return head

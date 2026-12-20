@@ -34,10 +34,10 @@ pub(all) struct Grammar {
   mut functions : Array[@bytecode.FunctionConst]?
   mut code : String?
 }
+pub fn Grammar::Grammar(Initializer?, Array[Rule], Array[(Int32, Comment)]?, @runtime.Location) -> Self
 pub fn Grammar::always_consumes_on_success(Self, Node) -> Bool
 pub fn Grammar::find_rule(Self, String) -> Rule?
 pub fn Grammar::index_of_rule(Self, String) -> Int32
-pub fn Grammar::new(Initializer?, Array[Rule], Array[(Int32, Comment)]?, @runtime.Location) -> Self
 pub fn Grammar::to_json(Self) -> @json.Json
 pub impl @json.ToJson for Grammar
 
@@ -77,9 +77,9 @@ pub(all) struct Node {
   location : @runtime.Location
   mut match_result : Int32?
 }
+pub fn Node::Node(Kind, @runtime.Location) -> Self
 pub fn Node::children(Self) -> ArrayView[Self]
 pub fn Node::expression(Self) -> Self?
-pub fn Node::new(Kind, @runtime.Location) -> Self
 pub fn Node::to_json(Self) -> @json.Json
 pub fn Node::type_name(Self) -> String
 pub impl @json.ToJson for Node
@@ -93,7 +93,7 @@ pub(all) struct Rule {
   mut match_result : Int32?
   mut bytecode : Array[Int32]?
 }
-pub fn Rule::new(String, Node, @runtime.Location) -> Self
+pub fn Rule::Rule(String, Node, @runtime.Location) -> Self
 pub fn Rule::to_json(Self) -> @json.Json
 pub impl @json.ToJson for Rule
 

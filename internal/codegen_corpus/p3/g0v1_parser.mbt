@@ -27,7 +27,7 @@ let g0v1_peg_c0 : String = "{"
 let g0v1_peg_c1 : String = "}"
 
 ///|
-let g0v1_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let g0v1_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char(" ")],
   inverted=false,
   ignore_case=false,
@@ -212,9 +212,7 @@ let g0v1_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G0v1_PegParser::{
         state,
-        actions: g0v1_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g0v1_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

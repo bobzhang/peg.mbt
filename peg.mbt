@@ -38,7 +38,7 @@ pub type Plugin[T] = (Session[T], Options[T]) -> Unit raise
 /// A session with the standard grammar parser and passes, including the
 /// `generateMoonBit` source generation pass.
 pub fn[T] new_session() -> Session[T] {
-  let session = Session::new(parser=(input, options) => {
+  let session = Session(parser=(input, options) => {
     @parser.parse(
       input,
       reserved_words?=options.reserved_words,
@@ -63,7 +63,7 @@ pub fn[T] new_session() -> Session[T] {
 /// `@vm.UnboundCode` for code blocks without an implementation.
 pub fn[T] generate(
   grammar : String,
-  options~ : Options[T] = Options::new(),
+  options~ : Options[T] = Options(),
   plugins~ : Array[Plugin[T]] = [],
 ) -> Parser[T] raise {
   let session : Session[T] = new_session()
@@ -88,7 +88,7 @@ pub fn[T] generate(
 /// says otherwise. Raises like `generate`.
 pub fn[T] generate_source(
   grammar : String,
-  options~ : Options[T] = Options::new(),
+  options~ : Options[T] = Options(),
   plugins~ : Array[Plugin[T]] = [],
 ) -> String raise {
   let options = options.copy()

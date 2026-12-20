@@ -38,7 +38,7 @@ pub(all) struct Node {
 }
 
 ///|
-pub fn Node::new(kind : Kind, location : Location) -> Node {
+pub fn Node::Node(kind : Kind, location : Location) -> Node {
   { kind, location, match_result: None, }
 }
 
@@ -120,7 +120,11 @@ pub(all) struct Rule {
 }
 
 ///|
-pub fn Rule::new(name : String, expression : Node, location : Location) -> Rule {
+pub fn Rule::Rule(
+  name : String,
+  expression : Node,
+  location : Location,
+) -> Rule {
   {
     name,
     expression,

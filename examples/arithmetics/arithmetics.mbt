@@ -80,14 +80,14 @@ let peg_c4 : String = "("
 let peg_c5 : String = ")"
 
 ///|
-let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char(" "), Char("\t"), Char("\n"), Char("\r")],
   inverted=false,
   ignore_case=false,
@@ -495,7 +495,7 @@ let peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((input, options, tracer)
     run=(state, start) => {
       let p = PegParser::{
         state,
-        actions: peg_actions(@runtime.ActionContext::new(state, [][:], [][:])),
+        actions: peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

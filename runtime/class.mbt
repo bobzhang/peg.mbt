@@ -83,7 +83,7 @@ fn class_ranges(parts : ArrayView[ClassPart]) -> Array[(Int32, Int32)] {
 }
 
 ///|
-pub fn ClassMatcher::new(
+pub fn ClassMatcher::ClassMatcher(
   parts : ArrayView[ClassPart],
   inverted~ : Bool,
   ignore_case~ : Bool,

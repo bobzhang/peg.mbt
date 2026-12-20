@@ -6,7 +6,7 @@ pub fn generate(options : CliOptions, grammar : String) -> String raise {
   for k, v in options.features {
     features[k] = v
   }
-  let opts : @peg.Options[Unit] = @peg.Options::new(
+  let opts : @peg.Options[Unit] = @peg.Options(
     allowed_start_rules?=options.allowed_start_rules,
     cache=options.cache,
     optimize=if options.optimize == "size" { Size } else { Speed },

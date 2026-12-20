@@ -2,7 +2,7 @@
 
 ///|
 test "options can be reused across generate calls" {
-  let options : @peg.Options[Unit] = @peg.Options::new()
+  let options : @peg.Options[Unit] = @peg.Options()
   let first = @peg.generate("first = 'a'", options~)
   let second = @peg.generate("second = 'b'", options~)
   assert_true(first.parse("a") is Str("a"))
@@ -70,7 +70,7 @@ test "a pass can replace the passes of a later stage" {
 test "initializer bindings take precedence over static bindings" {
   let parser : @peg.Parser[Unit] = @peg.generate(
     "{ init }\nstart = 'a' { act }",
-    options=@peg.Options::new(actions={ "#0": _ => Num(1.0) }, initializer=_ => {
+    options=@peg.Options(actions={ "#0": _ => Num(1.0) }, initializer=_ => {
       "act": _ => Num(2.0),
     }),
   )
