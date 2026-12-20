@@ -9,7 +9,7 @@ fn trace_parser() -> @peg.Parser[Unit] raise {
       #|a = 'a'
       #|b = 'b'
     ),
-    options=@peg.Options::new(trace=true),
+    options=@peg.Options(trace=true),
   )
 }
 
@@ -74,7 +74,7 @@ test "cached rules are traced on cache hits" {
       #|start = a "x" / a "y"
       #|a = "a"
     ),
-    options=@peg.Options::new(trace=true, cache=true),
+    options=@peg.Options(trace=true, cache=true),
   )
   parser.parse("ay", tracer={
     trace: event => names.push("\{event.type_.name()} \{event.rule}"),
@@ -105,7 +105,7 @@ test "plugin: use is called for each plugin" {
 test "plugin: receives configuration" {
   let checked = Ref(false)
   let plugin : @peg.Plugin[Unit] = (session, _) => {
-    let grammar = session.parse("start = 'a'", @compiler.ParserOptions::new())
+    let grammar = session.parse("start = 'a'", @compiler.ParserOptions())
     assert_eq(grammar.rules.length(), 1)
     assert_true(session.passes.check.length() > 0)
     assert_true(session.passes.transform.length() > 0)
@@ -118,7 +118,7 @@ test "plugin: receives configuration" {
 
 ///|
 test "plugin: receives options" {
-  let options : @peg.Options[Unit] = @peg.Options::new(extra={ "foo": 42 })
+  let options : @peg.Options[Unit] = @peg.Options(extra={ "foo": 42 })
   let seen = Ref(false)
   let plugin : @peg.Plugin[Unit] = (_, received) => {
     assert_true(physical_equal(received, options))
@@ -135,17 +135,17 @@ test "plugin: can replace parser" {
   // matching that input literally.
   let grammar_parser : @peg.Parser[@ast.Grammar] = @peg.generate(
     "start = .* { makeGrammar }",
-    options=@peg.Options::new(actions={
+    options=@peg.Options(actions={
       "makeGrammar": ctx => {
         let location = ctx.location()
-        let literal = @ast.Node::new(
+        let literal = @ast.Node(
           Literal(value=ctx.text(), ignore_case=false),
           location,
         )
         Custom(
-          @ast.Grammar::new(
+          @ast.Grammar(
             None,
-            [@ast.Rule::new("start", literal, location)],
+            [@ast.Rule("start", literal, location)],
             None,
             location,
           ),
@@ -186,7 +186,7 @@ test "plugin: can change options" {
       #|b = 'x'
       #|c = 'x'
     ),
-    options=@peg.Options::new(allowed_start_rules=["a"]),
+    options=@peg.Options(allowed_start_rules=["a"]),
     plugins=[plugin],
   )
   let rejected = try parser.parse("x", start_rule="a") catch {

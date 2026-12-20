@@ -158,42 +158,42 @@ let peg_c20 : String = "t"
 let peg_c21 : String = "u"
 
 ///|
-let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char(" "), Char("\t"), Char("\n"), Char("\r")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("1", "9")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r2 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r2 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char("e"), Char("E")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r3 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r3 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("\u{0}", "\u{1f}"), Char("\""), Char("\\")],
   inverted=true,
   ignore_case=false,
 )
 
 ///|
-let peg_r4 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r4 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r5 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r5 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9"), Range("a", "f")],
   inverted=false,
   ignore_case=true,
@@ -1466,7 +1466,7 @@ let peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((input, options, tracer)
     run=(state, start) => {
       let p = PegParser::{
         state,
-        actions: peg_actions(@runtime.ActionContext::new(state, [][:], [][:])),
+        actions: peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

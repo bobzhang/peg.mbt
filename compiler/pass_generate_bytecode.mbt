@@ -536,7 +536,7 @@ pub fn[T] generate_bytecode(
     rule.bytecode = Some(
       generate(rule.expression, {
         sp: -1,
-        env: JsDict::new(),
+        env: JsDict(),
         pluck: None,
         action: None,
         report_failures: rule.report_failures.unwrap_or(false),

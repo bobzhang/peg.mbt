@@ -43,7 +43,7 @@ pub struct PosCache {
 }
 
 ///|
-pub fn PosCache::new(input : String, filename? : String) -> PosCache {
+pub fn PosCache::PosCache(input : String, filename? : String) -> PosCache {
   { input, details: { 0: (1, 1) }, filename, }
 }
 

@@ -63,7 +63,7 @@ pub fn[T] drive(
   } else {
     None
   }
-  let state = State::new(input, options~, features~, tracer?)
+  let state = State(input, options~, features~, tracer?)
   let result = run(state, start)
   state.finish(result)
 }

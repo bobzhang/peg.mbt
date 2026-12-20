@@ -42,7 +42,7 @@ pub fn fatal(message : String, location? : @runtime.Location) -> Unit raise {
 }
 
 ///|
-pub fn[T] Session::new(
+pub fn[T] Session::Session(
   parser~ : (String, ParserOptions) -> @ast.Grammar raise,
   passes~ : Passes[T] = default_passes(),
   opcodes~ : @bytecode.Opcodes = @bytecode.default_opcodes,

@@ -55,7 +55,7 @@ let g6v0_peg_c4 : String = "("
 let g6v0_peg_c5 : String = ")"
 
 ///|
-let g6v0_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let g6v0_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
@@ -403,9 +403,7 @@ let g6v0_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G6v0_PegParser::{
         state,
-        actions: g6v0_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g6v0_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

@@ -48,7 +48,7 @@ let g10v4_peg_c2 : String = "\r"
 let g10v4_peg_c3 : String = "\n"
 
 ///|
-let g10v4_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let g10v4_peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
@@ -444,9 +444,7 @@ let g10v4_peg_parser : @vm.Parser[Unit] = @vm.Parser::from_fn((
     run=(state, start) => {
       let p = G10v4_PegParser::{
         state,
-        actions: g10v4_peg_actions(
-          @runtime.ActionContext::new(state, [][:], [][:]),
-        ),
+        actions: g10v4_peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

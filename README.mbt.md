@@ -50,7 +50,7 @@ test "runtime parser with actions" {
     #|number = [0-9]+ { toNumber }
   let parser : @peg.Parser[Unit] = @peg.generate(
     grammar,
-    options=@peg.Options::new(actions={
+    options=@peg.Options(actions={
       "toNumber": ctx => {
         let mut n = 0.0
         for c in ctx.text() {

@@ -83,8 +83,8 @@ pub(all) struct Options[T] {
   mut name_prefix : String
   extra : Map[String, @json.Json]
 }
+pub fn[T] Options::Options(allowed_start_rules? : Array[String], cache? : Bool, optimize? : Optimize, output? : Output, trace? : Bool, features? : Map[String, Bool], header? : Array[String], parser? : ParserOptions, actions? : Map[String, (@runtime.ActionContext[T]) -> @runtime.Value[T] raise], initializer? : (@runtime.ActionContext[T]) -> Map[String, (@runtime.ActionContext[T]) -> @runtime.Value[T] raise] raise, value_type? : String, name_prefix? : String, extra? : Map[String, @json.Json]) -> Self[T]
 pub fn[T] Options::copy(Self[T]) -> Self[T]
-pub fn[T] Options::new(allowed_start_rules? : Array[String], cache? : Bool, optimize? : Optimize, output? : Output, trace? : Bool, features? : Map[String, Bool], header? : Array[String], parser? : ParserOptions, actions? : Map[String, (@runtime.ActionContext[T]) -> @runtime.Value[T] raise], initializer? : (@runtime.ActionContext[T]) -> Map[String, (@runtime.ActionContext[T]) -> @runtime.Value[T] raise] raise, value_type? : String, name_prefix? : String, extra? : Map[String, @json.Json]) -> Self[T]
 pub fn[T] Options::runtime_features(Self[T]) -> @runtime.Features
 pub fn[T] Options::start_rules(Self[T], @ast.Grammar) -> Array[String]
 pub fn[T] Options::use_feature(Self[T], String) -> Bool
@@ -101,8 +101,8 @@ pub(all) struct ParserOptions {
   mut extract_comments : Bool
   mut filename : String?
 }
+pub fn ParserOptions::ParserOptions(reserved_words? : Array[String], extract_comments? : Bool, filename? : String) -> Self
 pub fn ParserOptions::copy(Self) -> Self
-pub fn ParserOptions::new(reserved_words? : Array[String], extract_comments? : Bool, filename? : String) -> Self
 
 pub(all) struct Pass[T] {
   name : String
@@ -123,7 +123,7 @@ pub(all) struct Session[T] {
   mut error : (String, @runtime.Location?) -> Unit raise
   mut backend : (@ast.Grammar, Session[T], Options[T]) -> @vm.Parser[T] raise
 }
-pub fn[T] Session::new(parser~ : (String, ParserOptions) -> @ast.Grammar raise, passes? : Passes[T], opcodes? : @bytecode.Opcodes, warn? : (String, @runtime.Location?) -> Unit, error? : (String, @runtime.Location?) -> Unit raise, backend? : (@ast.Grammar, Self[T], Options[T]) -> @vm.Parser[T] raise) -> Self[T]
+pub fn[T] Session::Session(parser~ : (String, ParserOptions) -> @ast.Grammar raise, passes? : Passes[T], opcodes? : @bytecode.Opcodes, warn? : (String, @runtime.Location?) -> Unit, error? : (String, @runtime.Location?) -> Unit raise, backend? : (@ast.Grammar, Self[T], Options[T]) -> @vm.Parser[T] raise) -> Self[T]
 pub fn[T] Session::parse(Self[T], String, ParserOptions) -> @ast.Grammar raise
 pub fn[T] Session::report_error(Self[T], String, location? : @runtime.Location) -> Unit raise
 pub fn[T] Session::report_warning(Self[T], String, location? : @runtime.Location) -> Unit

@@ -49,7 +49,7 @@ pub fn[T] report_duplicate_rules(
   session : Session[T],
   _options : Options[T],
 ) -> Unit raise {
-  let rules : JsDict[@runtime.Location] = JsDict::new()
+  let rules : JsDict[@runtime.Location] = JsDict()
   for rule in grammar.rules {
     if rules.get(rule.name) is Some(previous) {
       let start = previous.start
@@ -69,7 +69,7 @@ pub fn[T] report_unused_rules(
   session : Session[T],
   options : Options[T],
 ) -> Unit raise {
-  let used : JsDict[Bool] = JsDict::new()
+  let used : JsDict[Bool] = JsDict()
   for rule in options.start_rules(grammar) {
     used.set(rule, true)
   }
@@ -138,7 +138,7 @@ pub fn[T] report_duplicate_labels(
   }
 
   for rule in grammar.rules {
-    check(rule.expression, JsDict::new())
+    check(rule.expression, JsDict())
   }
 }
 

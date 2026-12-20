@@ -54,7 +54,7 @@
 
   // Creates an AST node at the current location.
   fn create_node(kind : @ast.Kind) -> PegValue raise {
-    Custom(N(@ast.Node::new(kind, ctx.location())))
+    Custom(N(@ast.Node(kind, ctx.location())))
   }
 
 }
@@ -78,7 +78,7 @@ Grammar
     } else {
       None
     }
-    Custom(G(@ast.Grammar::new(init, rule_list, comment_list, ctx.location())))
+    Custom(G(@ast.Grammar(init, rule_list, comment_list, ctx.location())))
 }
 
 Initializer
@@ -89,11 +89,11 @@ Initializer
 Rule
   = name:Identifier __ display_name:(@StringLiteral __)? "=" __ expression:Expression EOS {
     let expression = if display_name.truthy() {
-      @ast.Node::new(Named(name=str(display_name), node(expression)), ctx.location())
+      @ast.Node(Named(name=str(display_name), node(expression)), ctx.location())
     } else {
       node(expression)
     }
-    Custom(R(@ast.Rule::new(str(name), expression, ctx.location())))
+    Custom(R(@ast.Rule(str(name), expression, ctx.location())))
 }
 
 Expression

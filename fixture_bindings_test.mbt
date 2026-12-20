@@ -321,7 +321,7 @@ test "generate and generated parsers match PEG.js" {
   }
 
   for c in generate_cases {
-    let options : @peg.Options[Unit] = @peg.Options::new(
+    let options : @peg.Options[Unit] = @peg.Options(
       allowed_start_rules?=c.start,
       cache=c.cache,
       trace=c.trace,

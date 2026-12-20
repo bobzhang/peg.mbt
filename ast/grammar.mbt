@@ -18,7 +18,7 @@ pub(all) struct Grammar {
 }
 
 ///|
-pub fn Grammar::new(
+pub fn Grammar::Grammar(
   initializer : Initializer?,
   rules : Array[Rule],
   comments : Array[(Int32, Comment)]?,

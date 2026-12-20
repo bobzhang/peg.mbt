@@ -90,12 +90,12 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
 
   // Creates an AST node at the current location.
   fn create_node(kind : @ast.Kind) -> PegValue raise {
-    Custom(N(@ast.Node::new(kind, ctx.location())))
+    Custom(N(@ast.Node(kind, ctx.location())))
   }
 
   PegActions::{
     f0: fn(initializer : PegValue, rules : PegValue) -> PegValue raise {
-      let ctx = @runtime.ActionContext::new(
+      let ctx = @runtime.ActionContext(
         ctx.state,
         ["initializer", "rules"][:],
         [initializer, rules][:],
@@ -118,12 +118,10 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
       } else {
         None
       }
-      Custom(
-        G(@ast.Grammar::new(init, rule_list, comment_list, ctx.location())),
-      )
+      Custom(G(@ast.Grammar(init, rule_list, comment_list, ctx.location())))
     },
     f1: fn(code : PegValue) -> PegValue raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["code"][:], [code][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["code"][:], [code][:])
 
       Custom(I({ code: str(code), location: ctx.location(), }))
     },
@@ -132,21 +130,21 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
       display_name : PegValue,
       expression : PegValue,
     ) -> PegValue raise {
-      let ctx = @runtime.ActionContext::new(
+      let ctx = @runtime.ActionContext(
         ctx.state,
         ["name", "display_name", "expression"][:],
         [name, display_name, expression][:],
       )
 
       let expression = if display_name.truthy() {
-        @ast.Node::new(
+        @ast.Node(
           Named(name=str(display_name), node(expression)),
           ctx.location(),
         )
       } else {
         node(expression)
       }
-      Custom(R(@ast.Rule::new(str(name), expression, ctx.location())))
+      Custom(R(@ast.Rule(str(name), expression, ctx.location())))
     },
     f3: fn(head : PegValue, tail : PegValue) -> PegValue raise {
       if arr(tail).is_empty() {
@@ -177,7 +175,7 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
       create_node(Labeled(label=Some(str(label)), pick=false, node(expression)))
     },
     f8: fn(name : PegValue) -> PegValue raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["name"][:], [name][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["name"][:], [name][:])
 
       if reserved.contains(str(name)) {
         ctx.error(
@@ -273,7 +271,7 @@ fn peg_actions(ctx : @runtime.ActionContext[Meta]) -> PegActions raise {
       )
     },
     f28: fn(begin : PegValue, end : PegValue) -> PegValue raise {
-      let ctx = @runtime.ActionContext::new(
+      let ctx = @runtime.ActionContext(
         ctx.state,
         ["begin", "end"][:],
         [begin, end][:],
@@ -452,35 +450,35 @@ let peg_c48 : String = "}"
 let peg_c49 : String = ";"
 
 ///|
-let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r0 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char("\n"), Char("\r"), Char("\u{2028}"), Char("\u{2029}")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r1 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r2 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r2 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Range("0", "9"), Range("a", "f")],
   inverted=false,
   ignore_case=true,
 )
 
 ///|
-let peg_r3 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r3 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [Char("{"), Char("}")],
   inverted=false,
   ignore_case=false,
 )
 
 ///|
-let peg_r4 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r4 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("a", "z"),
     Char("\u{b5}"),
@@ -1092,7 +1090,7 @@ let peg_r4 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r5 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r5 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("\u{2b0}", "\u{2c1}"),
     Range("\u{2c6}", "\u{2d1}"),
@@ -1154,7 +1152,7 @@ let peg_r5 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r6 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r6 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Char("\u{aa}"),
     Char("\u{ba}"),
@@ -1457,7 +1455,7 @@ let peg_r6 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r7 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r7 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Char("\u{1c5}"),
     Char("\u{1c8}"),
@@ -1475,7 +1473,7 @@ let peg_r7 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r8 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r8 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("A", "Z"),
     Range("\u{c0}", "\u{d6}"),
@@ -2077,7 +2075,7 @@ let peg_r8 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r9 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r9 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Char("\u{903}"),
     Char("\u{93b}"),
@@ -2195,7 +2193,7 @@ let peg_r9 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r10 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r10 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("\u{300}", "\u{36f}"),
     Range("\u{483}", "\u{487}"),
@@ -2411,7 +2409,7 @@ let peg_r10 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r11 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r11 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("0", "9"),
     Range("\u{660}", "\u{669}"),
@@ -2456,7 +2454,7 @@ let peg_r11 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r12 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r12 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Range("\u{16ee}", "\u{16f0}"),
     Range("\u{2160}", "\u{2182}"),
@@ -2471,7 +2469,7 @@ let peg_r12 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r13 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r13 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Char("_"),
     Range("\u{203f}", "\u{2040}"),
@@ -2485,7 +2483,7 @@ let peg_r13 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
 )
 
 ///|
-let peg_r14 : @runtime.ClassMatcher = @runtime.ClassMatcher::new(
+let peg_r14 : @runtime.ClassMatcher = @runtime.ClassMatcher(
   [
     Char(" "),
     Char("\u{a0}"),
@@ -5708,7 +5706,7 @@ let peg_parser : @vm.Parser[Meta] = @vm.Parser::from_fn((input, options, tracer)
     run=(state, start) => {
       let p = PegParser::{
         state,
-        actions: peg_actions(@runtime.ActionContext::new(state, [][:], [][:])),
+        actions: peg_actions(@runtime.ActionContext(state, [][:], [][:])),
       }
       state.begin()
       match start {

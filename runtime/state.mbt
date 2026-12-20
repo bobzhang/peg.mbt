@@ -142,7 +142,7 @@ pub(all) struct State[T] {
 }
 
 ///|
-pub fn[T] State::new(
+pub fn[T] State::State(
   input : String,
   options~ : Map[String, Value[T]],
   features~ : Features,
@@ -158,7 +158,7 @@ pub fn[T] State::new(
     saved_pos: 0,
     silent_fails: 0,
     expected: [],
-    pos_cache: PosCache::new(input, filename?),
+    pos_cache: PosCache(input, filename?),
     results_cache: {},
     tracer,
     options,
@@ -328,7 +328,7 @@ pub struct ActionContext[T] {
 }
 
 ///|
-pub fn[T] ActionContext::new(
+pub fn[T] ActionContext::ActionContext(
   state : State[T],
   params : ArrayView[String],
   args : ArrayView[Value[T]],

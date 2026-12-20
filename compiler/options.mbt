@@ -12,7 +12,7 @@ pub(all) struct ParserOptions {
 }
 
 ///|
-pub fn ParserOptions::new(
+pub fn ParserOptions::ParserOptions(
   reserved_words? : Array[String],
   extract_comments~ : Bool = false,
   filename? : String,
@@ -67,7 +67,7 @@ pub(all) struct Options[T] {
 }
 
 ///|
-pub fn[T] Options::new(
+pub fn[T] Options::Options(
   allowed_start_rules? : Array[String],
   cache~ : Bool = false,
   optimize~ : Optimize = Speed,
@@ -75,7 +75,7 @@ pub fn[T] Options::new(
   trace~ : Bool = false,
   features~ : Map[String, Bool] = {},
   header~ : Array[String] = [],
-  parser~ : ParserOptions = ParserOptions::new(),
+  parser~ : ParserOptions = ParserOptions(),
   actions~ : Map[String, @runtime.ActionFn[T]] = {},
   initializer? : @runtime.InitFn[T],
   value_type~ : String = "Unit",

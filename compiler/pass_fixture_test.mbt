@@ -1537,11 +1537,11 @@ test "compiler passes match PEG.js" {
     let (name, grammar_text, start_rules, rule_props, expected_text) = c
     let expected = @json.parse(expected_text)
     let warnings : Array[Json] = []
-    let session : @compiler.Session[Unit] = @compiler.Session::new(
+    let session : @compiler.Session[Unit] = @compiler.Session(
       parser=(input, _) => @parser.parse(input),
       warn=(message, _) => warnings.push(Json(message)),
     )
-    let options : @compiler.Options[Unit] = @compiler.Options::new()
+    let options : @compiler.Options[Unit] = @compiler.Options()
     options.allowed_start_rules = start_rules
     let grammar = @parser.parse(grammar_text)
     for j, rule in grammar.rules {

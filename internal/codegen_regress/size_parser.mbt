@@ -19,11 +19,11 @@ fn size_peg_actions(
 ) -> Size_PegActions raise {
   Size_PegActions::{
     f0: fn(x : Size_PegValue) -> Bool raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["x"][:], [x][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["x"][:], [x][:])
       @runtime.truthy((fn() raise { ctx.label("x") is Str("a") })())
     },
     f1: fn(x : Size_PegValue, y : Size_PegValue) -> Size_PegValue raise {
-      let ctx = @runtime.ActionContext::new(ctx.state, ["x", "y"][:], [x, y][:])
+      let ctx = @runtime.ActionContext(ctx.state, ["x", "y"][:], [x, y][:])
 
       Arr([ctx.label("x"), ctx.label("y"), Str("")])
     },
