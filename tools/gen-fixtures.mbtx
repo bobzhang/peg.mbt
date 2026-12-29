@@ -1,0 +1,694 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn has_lone_surrogate(s : String) -> Bool {
+  for i = 0; i < s.length(); {
+    let c = s[i].to_int()
+    if c >= 0xD800 && c <= 0xDBFF {
+      if i + 1 >= s.length() {
+        return true
+      }
+      let d = s[i + 1].to_int()
+      if !(d >= 0xDC00 && d <= 0xDFFF) {
+        return true
+      }
+      continue i + 2
+    } else if c >= 0xDC00 && c <= 0xDFFF {
+      return true
+    }
+    continue i + 1
+  }
+  false
+}
+
+///|
+fn mbt_string(s : String) -> String {
+  if has_lone_surrogate(s) {
+    let sb = StringBuilder()
+    sb.write_string("@runtime.string_of_code_units([")
+    for i = 0; i < s.length(); i = i + 1 {
+      if i > 0 {
+        sb.write_string(", ")
+      }
+      sb.write_string("0x\{s[i].to_int().to_string(radix=16)}")
+    }
+    sb.write_string("])")
+    return sb.to_string()
+  }
+  let sb = StringBuilder()
+  sb.write_char('"')
+  for ch in s {
+    let cp = ch.to_int()
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '"' => sb.write_string("\\\"")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      '\t' => sb.write_string("\\t")
+      _ =>
+        if cp < 0x20 || cp >= 0x7F {
+          sb.write_string("\\u{\{cp.to_string(radix=16)}}")
+        } else {
+          sb.write_char(ch)
+        }
+    }
+  }
+  sb.write_char('"')
+  sb.to_string()
+}
+
+///|
+fn normalize_string(s : String) -> String {
+  let sb = StringBuilder()
+  for i = 0; i < s.length(); {
+    let c = s[i].to_int()
+    if c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length() {
+      let d = s[i + 1].to_int()
+      if d >= 0xDC00 && d <= 0xDFFF {
+        sb.write_view(s[i:i + 2])
+        continue i + 2
+      }
+    }
+    if c >= 0xD800 && c <= 0xDFFF {
+      sb.write_string("<lone:\{c.to_string(radix=16)}>")
+    } else {
+      sb.write_char(c.unsafe_to_char())
+    }
+    continue i + 1
+  }
+  sb.to_string()
+}
+
+///|
+fn normalize_json(j : Json) -> Json {
+  match j {
+    String(s) => Json::string(normalize_string(s))
+    Array(xs) => Json::array(xs.map(normalize_json))
+    Object(m) => {
+      let r : Map[String, Json] = Map([])
+      for k, v in m {
+        r[normalize_string(k)] = normalize_json(v)
+      }
+      Json::object(r)
+    }
+    _ => j
+  }
+}
+
+///|
+fn json_lit(v : Json) -> String {
+  mbt_string(normalize_json(v).stringify())
+}
+
+///|
+fn needs_escaped_literal(s : String) -> Bool {
+  for i = 0; i < s.length(); i = i + 1 {
+    let c = s[i].to_int()
+    if (c >= 0x00 && c <= 0x08) ||
+      (c >= 0x0B && c <= 0x1F) ||
+      c == 0x7F ||
+      (c >= 0xD800 && c <= 0xDFFF) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn mbt_multiline(s : String, indent : String) -> String {
+  if needs_escaped_literal(s) {
+    return mbt_string(s)
+  }
+  let lines : Array[String] = []
+  for part in s.split("\n") {
+    lines.push(indent + "#|" + part.to_owned())
+  }
+  let closing = if indent.length() >= 2 {
+    indent[0:indent.length() - 2].to_owned()
+  } else {
+    ""
+  }
+  "(\n" + lines.join("\n") + "\n" + closing + ")"
+}
+
+///|
+fn json_multiline(v : Json, indent : String) -> String raise {
+  let norm = normalize_json(v)
+  let m = as_object(norm)
+  let fields : Array[String] = []
+  for k, x in m {
+    let body = match x {
+      Array(xs) => {
+        let items = xs.map(fn(e) { "  " + e.stringify() })
+        "[\n" + items.join(",\n") + "\n]"
+      }
+      _ => x.stringify()
+    }
+    fields.push(Json::string(k).stringify() + ": " + body)
+  }
+  let text = ("{\n" + fields.join(",\n") + "\n}")
+    .replace_all(old="\u{2028}", new="\\u2028")
+    .replace_all(old="\u{2029}", new="\\u2029")
+  mbt_multiline(text, indent)
+}
+
+///|
+fn as_object(j : Json) -> Map[String, Json] raise {
+  match j {
+    Object(m) => m
+    _ => fail("expected JSON object")
+  }
+}
+
+///|
+fn as_array(j : Json) -> Array[Json] raise {
+  match j {
+    Array(xs) => xs
+    _ => fail("expected JSON array")
+  }
+}
+
+///|
+fn as_string(j : Json) -> String raise {
+  match j {
+    String(s) => s
+    _ => fail("expected JSON string")
+  }
+}
+
+///|
+fn as_bool(j : Json) -> Bool raise {
+  match j {
+    True => true
+    False => false
+    _ => fail("expected JSON bool")
+  }
+}
+
+///|
+fn as_int(j : Json) -> Int32 raise {
+  match j {
+    Number(n, ..) => n.to_int()
+    _ => fail("expected JSON number")
+  }
+}
+
+///|
+fn json_truthy(j : Json?) -> Bool {
+  match j {
+    None | Some(Null) | Some(False) => false
+    Some(True) => true
+    Some(Number(n, ..)) => n != 0.0 && !n.is_nan()
+    Some(String(s)) => !s.is_empty()
+    Some(Array(_)) | Some(Object(_)) => true
+  }
+}
+
+///|
+fn plain_options(j : Json?) -> Map[String, Json] {
+  match j {
+    Some(Object(m)) => if m.contains("$") { Map([]) } else { m }
+    _ => Map([])
+  }
+}
+
+///|
+fn error_json(e : Json) -> Json raise {
+  let m = as_object(e)
+  let r : Map[String, Json] = Map([])
+  for k in ["name", "message", "location", "expected", "found"] {
+    if m.get(k) is Some(v) {
+      r[k] = v
+    }
+  }
+  Json::object(r)
+}
+
+///|
+fn header(what : String) -> String {
+  "// Code generated by tools/gen-fixtures.mbtx from tools/corpus.jsonl. DO NOT EDIT.\n" +
+  "// " +
+  what +
+  "\n"
+}
+
+///|
+priv struct ParseCase {
+  input : String
+  options : Json
+  expected : Json
+}
+
+///|
+priv struct GenerateCaseEntry {
+  grammar : String
+  start : Array[String]?
+  cache : Bool
+  trace : Bool
+  optimize : String
+  expected : Json
+  parses : Map[String, ParseCase]
+}
+
+///|
+fn main {
+  let raw = @fs.read_text("tools/corpus.jsonl")
+  let corpus : Array[Map[String, Json]] = []
+  for line_view in raw.trim().split("\n") {
+    let line = line_view.to_owned()
+    if !line.is_empty() {
+      corpus.push(as_object(@json.parse(line)))
+    }
+  }
+
+  // ---- grammar parser ------------------------------------------------------
+  {
+    let seen : Map[String, Bool] = Map([])
+    let metas : Array[Map[String, Json]] = []
+    for r in corpus {
+      if r.get("kind") == Some(Json::string("meta")) {
+        let key = Json::array([
+          r["input"],
+          r.get("options").unwrap_or(Json::null()),
+        ]).stringify()
+        if !seen.contains(key) {
+          seen[key] = true
+          metas.push(r)
+        }
+      }
+    }
+    let data : Array[String] = [
+      header(
+        "Grammar-parser fixtures: (input, extractComments, expected JSON).",
+      ),
+      "///|",
+      "pub let meta_cases : Array[(String, Bool, String)] = [",
+    ]
+    for r in metas {
+      let opts = plain_options(r.get("options"))
+      let expected : Json = if as_bool(r["ok"]) {
+        { "ok": r["result"] }
+      } else {
+        { "error": error_json(r["error"]) }
+      }
+      data.push(
+        "  (" +
+        mbt_string(as_string(r["input"])) +
+        ", " +
+        json_truthy(opts.get("extractComments")).to_string() +
+        ", " +
+        json_lit(expected) +
+        "),",
+      )
+    }
+    data.push("]")
+    data.push("")
+    @fs.write_text("internal/fixture/meta_cases.mbt", data.join("\n"))
+    let meta_test = header(
+        "Differential tests of the grammar parser against PEG.js.",
+      ) +
+      "\n" +
+      (
+        #|///|
+        #|test "grammar parser matches PEG.js" {
+        #|  let mut failures = 0
+        #|  for i, c in @fixture.meta_cases {
+        #|    let (input, extract_comments, expected_text) = c
+        #|    let expected = @json.parse(expected_text)
+        #|    let actual : Json = try @parser.parse(input, extract_comments~) catch {
+        #|      @runtime.SyntaxError(_) as e => { "error": e.to_json() }
+        #|      e => { "error": { "name": "unexpected", "message": "\{e}" } }
+        #|    } noraise {
+        #|      g => { "ok": g.to_json() }
+        #|    }
+        #|    let actual = @fixture.normalize(actual)
+        #|    if actual != expected {
+        #|      failures += 1
+        #|      if failures <= 5 {
+        #|        println("case \{i} differs: \{input}")
+        #|        println("  expected: \{expected.stringify()}")
+        #|        println("  actual:   \{actual.stringify()}")
+        #|      }
+        #|    }
+        #|  }
+        #|  assert_eq(failures, 0)
+        #|}
+        #|
+      )
+    @fs.write_text("parser/meta_fixture_test.mbt", meta_test)
+    println("meta cases: \{metas.length()}")
+  }
+
+  // ---- compiler passes -----------------------------------------------------
+  {
+    let seen : Map[String, Bool] = Map([])
+    let passes : Array[Map[String, Json]] = []
+    for r in corpus {
+      if r.get("kind") == Some(Json::string("pass")) {
+        let key = Json::array([
+          r["name"],
+          r["grammar"],
+          r.get("options").unwrap_or(Json::null()),
+          r["ruleProps"],
+        ]).stringify()
+        if !seen.contains(key) {
+          seen[key] = true
+          passes.push(r)
+        }
+      }
+    }
+    let out : Array[String] = [
+      header("Differential tests of individual compiler passes against PEG.js."),
+      "///|",
+      "let pass_cases : Array[(String, String, Array[String]?, Array[Bool?], String)] = [",
+    ]
+    for r in passes {
+      let opts = plain_options(r.get("options"))
+      let start = match opts.get("allowedStartRules") {
+        Some(Array(xs)) => {
+          let parts = xs.map(x => mbt_string(as_string(x)))
+          "Some([" + parts.join(", ") + "])"
+        }
+        _ => "None"
+      }
+      let rule_props : Array[String] = []
+      for p_json in as_array(r["ruleProps"]) {
+        let p = as_object(p_json)
+        match p.get("reportFailures") {
+          Some(True) => rule_props.push("Some(true)")
+          Some(False) => rule_props.push("Some(false)")
+          _ => rule_props.push("None")
+        }
+      }
+      let props = "[" + rule_props.join(", ") + "]"
+      let warnings = Json::array(
+        as_array(r["warnings"]).map(w => as_object(w)["message"]),
+      )
+      let expected : Json = if as_bool(r["ok"]) {
+        { "ok": r["result"], "warnings": warnings }
+      } else {
+        { "error": error_json(r["error"]), "warnings": warnings }
+      }
+      out.push(
+        "  (" +
+        mbt_string(as_string(r["name"])) +
+        ", " +
+        mbt_string(as_string(r["grammar"])) +
+        ", " +
+        start +
+        ", " +
+        props +
+        ", " +
+        json_lit(expected) +
+        "),",
+      )
+    }
+    out.push("]")
+    out.push("")
+    out.push(
+      (
+        #|///|
+        #|fn find_pass(name : String) -> @compiler.Pass[Unit] {
+        #|  let passes : @compiler.Passes[Unit] = @compiler.default_passes()
+        #|  for stage in [passes.check, passes.transform, passes.generate] {
+        #|    for pass in stage {
+        #|      if pass.name == name {
+        #|        return pass
+        #|      }
+        #|    }
+        #|  }
+        #|  abort("unknown pass \{name}")
+        #|}
+        #|
+        #|///|
+        #|fn error_json(e : Error) -> Json {
+        #|  match e {
+        #|    @compiler.GrammarError(message~, location~) =>
+        #|      { "name": "GrammarError", "message": message, "location": location.to_json() }
+        #|    @compiler.CompilerError(message) => { "name": "Error", "message": message }
+        #|    _ => { "name": "unexpected", "message": "\{e}" }
+        #|  }
+        #|}
+        #|
+        #|///|
+        #|test "compiler passes match PEG.js" {
+        #|  let mut failures = 0
+        #|  for i, c in pass_cases {
+        #|    let (name, grammar_text, start_rules, rule_props, expected_text) = c
+        #|    let expected = @json.parse(expected_text)
+        #|    let warnings : Array[Json] = []
+        #|    let session : @compiler.Session[Unit] = @compiler.Session(
+        #|      parser=(input, _) => @parser.parse(input),
+        #|      warn=(message, _) => warnings.push(Json(message)),
+        #|    )
+        #|    let options : @compiler.Options[Unit] = @compiler.Options()
+        #|    options.allowed_start_rules = start_rules
+        #|    let grammar = @parser.parse(grammar_text)
+        #|    for j, rule in grammar.rules {
+        #|      rule.report_failures = rule_props[j]
+        #|    }
+        #|    let actual : Json = try (find_pass(name).run)(grammar, session, options) catch {
+        #|      e => { "error": error_json(e), "warnings": Json::array(warnings) }
+        #|    } noraise {
+        #|      _ => { "ok": grammar.to_json(), "warnings": Json::array(warnings) }
+        #|    }
+        #|    let actual = @fixture.normalize(actual)
+        #|    if actual != expected {
+        #|      failures += 1
+        #|      if failures <= 5 {
+        #|        println("case \{i} (\{name}) differs: \{grammar_text}")
+        #|        println("  expected: \{expected.stringify()}")
+        #|        println("  actual:   \{actual.stringify()}")
+        #|      }
+        #|    }
+        #|  }
+        #|  assert_eq(failures, 0)
+        #|}
+        #|
+      ),
+    )
+    @fs.write_text("compiler/pass_fixture_test.mbt", out.join("\n"))
+    println("pass cases: \{passes.length()}")
+  }
+
+  // ---- generate + parse ----------------------------------------------------
+  {
+    let gens : Array[Map[String, Json]] = []
+    let parses_by_gen : Map[Int32, Array[Map[String, Json]]] = Map([])
+    for r in corpus {
+      match r.get("kind") {
+        Some(String("generate")) => gens.push(r)
+        Some(String("parse")) => {
+          let gen_id = as_int(r["gen"])
+          match parses_by_gen.get(gen_id) {
+            Some(xs) => xs.push(r)
+            None => parses_by_gen[gen_id] = [r]
+          }
+        }
+        _ => ()
+      }
+    }
+    let cases : Map[String, GenerateCaseEntry] = Map([])
+    let mut skipped = 0
+    for g in gens {
+      let o = plain_options(g.get("options"))
+      if o.contains("plugins") || o.contains("output") || o.contains("context") {
+        skipped += 1
+        continue
+      }
+      let grammar = as_string(g["grammar"])
+      let start_json = o.get("allowedStartRules").unwrap_or(Json::null())
+      let start : Array[String]? = match o.get("allowedStartRules") {
+        Some(Array(xs)) => Some(xs.map(as_string))
+        _ => None
+      }
+      let cache = json_truthy(o.get("cache"))
+      let trace = json_truthy(o.get("trace"))
+      let optimize = match o.get("optimize") {
+        Some(String(s)) if !s.is_empty() => s
+        _ => "speed"
+      }
+      let key = Json::array([
+        Json::string(grammar),
+        start_json,
+        Json::boolean(cache),
+        Json::boolean(trace),
+        Json::string(optimize),
+      ]).stringify()
+      let entry = match cases.get(key) {
+        Some(c) => c
+        None => {
+          let expected : Json = if as_bool(g["ok"]) {
+            { "ok": true }
+          } else {
+            { "error": error_json(g["error"]) }
+          }
+          let c : GenerateCaseEntry = {
+            grammar,
+            start,
+            cache,
+            trace,
+            optimize,
+            expected,
+            parses: Map([]),
+          }
+          cases[key] = c
+          c
+        }
+      }
+      let gen_id = as_int(g["id"])
+      if parses_by_gen.get(gen_id) is Some(ps) {
+        for p in ps {
+          let po = Json::object(plain_options(p.get("options")))
+          let input = as_string(p["input"])
+          let k = Json::array([Json::string(input), po]).stringify()
+          if !entry.parses.contains(k) {
+            let expected : Json = if as_bool(p["ok"]) {
+              { "ok": p["result"] }
+            } else {
+              { "error": error_json(p["error"]) }
+            }
+            entry.parses[k] = { input, options: po, expected, }
+          }
+        }
+      }
+    }
+    let out : Array[String] = [
+      header(
+        "Differential tests of generate() and generated parsers against PEG.js.",
+      ),
+      "///|",
+      "let generate_cases : Array[GenerateCase] = [",
+    ]
+    let mut parse_count = 0
+    for _, c in cases {
+      let start = match c.start {
+        Some(xs) => "Some([" + xs.map(mbt_string).join(", ") + "])"
+        None => "None"
+      }
+      out.push("  {")
+      out.push("    grammar: \{mbt_string(c.grammar)},")
+      out.push(
+        "    start: \{start}, cache: \{c.cache}, trace: \{c.trace}, size: \{c.optimize == "size"},",
+      )
+      out.push("    expected: \{json_lit(c.expected)},")
+      out.push("    parses: [")
+      for _, p in c.parses {
+        parse_count += 1
+        out.push(
+          "      (" +
+          mbt_string(p.input) +
+          ", " +
+          json_lit(p.options) +
+          ", " +
+          json_lit(p.expected) +
+          "),",
+        )
+      }
+      out.push("    ],")
+      out.push("  },")
+    }
+    out.push("]")
+    @fs.write_text("generate_fixture_test.mbt", out.join("\n") + "\n")
+    println(
+      "generate cases: \{cases.length()} parse cases: \{parse_count} skipped (plugins/source/context): \{skipped}",
+    )
+  }
+
+  // ---- example grammars: compiled programs ---------------------------------
+  let out : Array[String] = [
+    header(
+      "The compiler must produce the same programs as PEG.js for examples/*.pegjs.",
+    ),
+  ]
+  let names = ["arithmetics", "json", "css", "javascript"]
+  for name in names {
+    let grammar_path = ".repos/pegjs/examples/\{name}.pegjs"
+    let source = @fs.read_text(grammar_path)
+    let res = @process.run(
+      "node",
+      ["tools/dump.js", grammar_path],
+      stdout=Collect,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    )
+    let dumped = as_object(@json.parse(res.stdout_text()))
+    let ast = as_object(dumped["ast"])
+    let rules_json = Json::array(
+      as_array(ast["rules"]).map(r_json => {
+        let r = as_object(r_json)
+        { "name": r["name"], "bytecode": r["bytecode"] }
+      }),
+    )
+    let program : Json = {
+      "rules": rules_json,
+      "literals": ast["literals"],
+      "classes": ast["classes"],
+      "expectations": ast["expectations"],
+      "functions": ast["functions"],
+    }
+    out.push("///|")
+    out.push(
+      "let example_\{name}_source : String = \{mbt_multiline(source, "  ")}",
+    )
+    out.push("")
+    out.push("///|")
+    out.push(
+      "let example_\{name}_program : String = \{json_multiline(program, "  ")}",
+    )
+    out.push("")
+  }
+  out.push("///|")
+  out.push("let example_cases : Array[(String, String, String)] = [")
+  for name in names {
+    out.push(
+      "  (\{mbt_string(name)}, example_\{name}_source, example_\{name}_program),",
+    )
+  }
+  out.push("]")
+  out.push("")
+  out.push(
+    (
+      #|///|
+      #|test "example grammars compile to the same programs as PEG.js" {
+      #|  for c in example_cases {
+      #|    let (name, source, expected_text) = c
+      #|    let session : @compiler.Session[Unit] = @compiler.Session(parser=(
+      #|      input,
+      #|      _,
+      #|    ) => @parser.parse(input))
+      #|    let captured : Ref[@bytecode.Program?] = Ref(None)
+      #|    session.backend = (grammar, session, options) => {
+      #|      captured.val = Some(@compiler.program_of(grammar, session, options))
+      #|      @vm.Parser::from_fn((_, _, _) => Undefined)
+      #|    }
+      #|    @compiler.compile(@parser.parse(source), session, @compiler.Options())
+      #|    |> ignore
+      #|    let p = captured.val.unwrap()
+      #|    let actual : Json = {
+      #|      "rules": Json::array(
+      #|        p.rules.map(r => { "name": Json(r.name), "bytecode": Json(r.bytecode) }),
+      #|      ),
+      #|      "literals": Json(p.literals),
+      #|      "classes": Json(p.classes),
+      #|      "expectations": Json::array(p.expectations.map(@bytecode.expectation_const_json)),
+      #|      "functions": Json(p.functions),
+      #|    }
+      #|    let expected = @json.parse(expected_text)
+      #|    if @fixture.normalize(actual) != expected {
+      #|      fail("program for \{name} differs")
+      #|    }
+      #|  }
+      #|}
+      #|
+    ),
+  )
+  @fs.write_text("compiler/examples_fixture_test.mbt", out.join("\n"))
+  println("example grammars: 4")
+}

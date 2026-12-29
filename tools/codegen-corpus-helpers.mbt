@@ -1,6 +1,6 @@
 // JavaScript-semantics helpers used by the MoonBit translations of the
 // upstream test grammars' code blocks (copied into each codegen corpus
-// package by tools/gen-codegen-corpus.js).
+// package by tools/gen-codegen-corpus.mbtx).
 
 ///|
 #warnings("-unused_value")

@@ -207,22 +207,22 @@ several parsers can share a package).
 
 ## Development
 
-`.repos/pegjs` holds the reference implementation, and `tools/` holds the Node
-harness around it. Install the harness with `npm install` in `tools/`:
+`.repos/pegjs` holds the reference implementation, and `tools/` holds the
+reference harness and `.mbtx` generators around it. Install the Node oracle
+dependencies with `npm install` in `tools/`:
 
 - `tools/harvest.js`: a mocha hook that records every grammar parse, pass
   invocation, `generate` and parse of the upstream test suite into
   `tools/corpus.jsonl`.
-- `tools/gen-fixtures.js`: turns the corpus into the MoonBit differential tests.
-- `tools/gen-codegen-corpus.js`: generates `internal/codegen_corpus` with
-  `pegmbt`, using the MoonBit versions of the upstream test code blocks from
-  `tools/mbt-code-blocks.js`.
-- `tools/gen-program.js`, `tools/gen-self-host.js`, `tools/gen-unicode.js`:
-  produce the frozen meta-grammar program, the self-hosted grammar and the case
-  tables.
-
-- `tools/regenerate.sh`: rebuilds every generated file from the pinned
-  reference; CI checks that the result matches the repository.
+- `tools/gen-fixtures.mbtx`: turns the corpus into the MoonBit differential tests.
+- `tools/gen-codegen-corpus.mbtx`: generates `internal/codegen_corpus` with
+  `pegmbt`, translating the upstream test code blocks to MoonBit.
+- `tools/gen-program.mbtx`, `tools/gen-self-host.mbtx`, `tools/gen-meta-source.mbtx`,
+  `tools/gen-unicode.js`: produce the frozen meta-grammar program, the
+  self-hosted grammar, the meta-grammar source string and the V8 case tables.
+- `tools/regenerate.mbtx`: rebuilds every generated file from the pinned
+  reference (`moon run --target native tools/regenerate.mbtx`); CI checks that
+  the result matches the repository.
 
 ```bash
 moon test --target all

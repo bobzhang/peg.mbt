@@ -1,0 +1,366 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+let initializer_mbt : String =
+  #|
+  #|  // Words that cannot be used as labels.
+  #|  let reserved : Map[String, Bool] = Map([])
+  #|  let words : Array[String] = match ctx.options().get("reservedWords") {
+  #|    Some(Arr(xs)) => xs.filter_map(x => x.as_str())
+  #|    Some(v) if v.truthy() => []
+  #|    _ => js_reserved_words()
+  #|  }
+  #|  for w in words {
+  #|    if w != "__proto__" {
+  #|      reserved[w] = true
+  #|    }
+  #|  }
+  #|
+  #|  // Comments collected for the Grammar AST (the `extractComments` option).
+  #|  let extract_comments = match ctx.options().get("extractComments") {
+  #|    Some(v) => v.truthy()
+  #|    None => false
+  #|  }
+  #|  let comments : Map[Int, @ast.Comment] = Map([])
+  #|  fn add_comment(text : PegValue, multiline : Bool) -> PegValue raise {
+  #|    if extract_comments {
+  #|      let location = ctx.location()
+  #|      comments[location.start.offset] = { text: str(text), multiline, location }
+  #|    }
+  #|    text
+  #|  }
+  #|
+  #|  // Creates an AST node at the current location.
+  #|  fn create_node(kind : @ast.Kind) -> PegValue raise {
+  #|    Custom(N(@ast.Node(kind, ctx.location())))
+  #|  }
+  #|
+
+///|
+fn blocks_map() -> Map[String, String] {
+  let m : Map[String, String] = Map([])
+  m["return new ast.Grammar( initializer, rules, comments, location() );"] = (
+    #|
+    #|    let init = match initializer {
+    #|      Custom(I(i)) => Some(i)
+    #|      _ => None
+    #|    }
+    #|    let rule_list = arr(rules).map(r => match r {
+    #|      Custom(R(rule)) => rule
+    #|      _ => abort("expected a rule")
+    #|    })
+    #|    let comment_list = if extract_comments {
+    #|      let sorted = comments.to_array()
+    #|      sorted.sort_by_key(c => c.0)
+    #|      Some(sorted)
+    #|    } else {
+    #|      None
+    #|    }
+    #|    Custom(G(@ast.Grammar(init, rule_list, comment_list, ctx.location())))
+  )
+  m["return createNode( \"initializer\", { code } );"] = (
+    #|
+    #|    Custom(I({ code: str(code), location: ctx.location() }))
+  )
+  m["if ( displayName )\n\n            expression = createNode( \"named\", {\n                name: displayName,\n                expression: expression,\n            } );\n\n        return createNode( \"rule\", { name, expression } );"] = (
+    #|
+    #|    let expression = if displayName.truthy() {
+    #|      @ast.Node(Named(name=str(displayName), node(expression)), ctx.location())
+    #|    } else {
+    #|      node(expression)
+    #|    }
+    #|    Custom(R(@ast.Rule(str(name), expression, ctx.location())))
+  )
+  m["if ( tail.length === 0 ) return head;\n\n        return createNode( \"choice\", {\n            alternatives: [ head ].concat( tail ),\n        } );"] = (
+    #|
+    #|    if arr(tail).is_empty() {
+    #|      return head
+    #|    }
+    #|    create_node(Choice([node(head), ..arr(tail).map(node)]))
+  )
+  m["if ( code === null ) return expression;\n\n        return createNode( \"action\", { expression, code } );"] = (
+    #|
+    #|    if code is Null {
+    #|      return expression
+    #|    }
+    #|    create_node(Action(node(expression), code=str(code)))
+  )
+  m["let elements = [ head ];\n\n        if ( tail.length === 0 ) {\n\n            if ( head.type !== \"labeled\" || ! head.pick ) return head;\n\n        } else {\n\n            elements = elements.concat( tail );\n\n        }\n\n        return createNode( \"sequence\", { elements } );"] = (
+    #|
+    #|    if arr(tail).is_empty() && !(node(head).kind is Labeled(_, pick=true, ..)) {
+    #|      return head
+    #|    }
+    #|    create_node(Sequence([node(head), ..arr(tail).map(node)]))
+  )
+  m["return createNode( \"labeled\", { pick, label, expression } );"] = (
+    #|
+    #|    let label = match label {
+    #|      Null => None
+    #|      l => Some(str(l))
+    #|    }
+    #|    create_node(Labeled(label~, pick=true, node(expression)))
+  )
+  m["return createNode( \"labeled\", { label, expression } );"] = (
+    #|
+    #|    create_node(Labeled(label=Some(str(label)), pick=false, node(expression)))
+  )
+  m["if ( RESERVED_WORDS[ name ] !== true ) return name;\n\n        error( `Label can't be a reserved word \"${ name }\".`, location() );"] = (
+    #|
+    #|    if reserved.contains(str(name)) {
+    #|      ctx.error("Label can't be a reserved word \"" + str(name) + "\".", location=ctx.location())
+    #|    }
+    #|    name
+  )
+  m["return createNode( operator, { expression } );"] = (
+    #|
+    #|    create_node(match str(operator) {
+    #|      "text" => Text(node(expression))
+    #|      "simple_and" => SimpleAnd(node(expression))
+    #|      "simple_not" => SimpleNot(node(expression))
+    #|      "optional" => Optional(node(expression))
+    #|      "zero_or_more" => ZeroOrMore(node(expression))
+    #|      _ => OneOrMore(node(expression))
+    #|    })
+  )
+  m["return \"text\";"] = " Str(\"text\") "
+  m["return \"simple_and\";"] = " Str(\"simple_and\") "
+  m["return \"simple_not\";"] = " Str(\"simple_not\") "
+  m["return \"optional\";"] = " Str(\"optional\") "
+  m["return \"zero_or_more\";"] = " Str(\"zero_or_more\") "
+  m["return \"one_or_more\";"] = " Str(\"one_or_more\") "
+  m["// The purpose of the \"group\" AST node is just to isolate label scope. We\n        // don't need to put it around nodes that can't contain any labels or\n        // nodes that already isolate label scope themselves.\n        if ( e.type !== \"labeled\" && e.type !== \"sequence\" ) return e;\n\n        // This leaves us with \"labeled\" and \"sequence\".\n        return createNode( \"group\", { expression: e } );"] = (
+    #|
+    #|    // The purpose of the "group" AST node is just to isolate label scope.
+    #|    match node(e).kind {
+    #|      Labeled(_, ..) | Sequence(_) => create_node(Group(node(e)))
+    #|      _ => e
+    #|    }
+  )
+  m["return createNode( \"rule_ref\", { name } );"] = " create_node(RuleRef(name=str(name))) "
+  m["return createNode( operator, { code } );"] = (
+    #|
+    #|    create_node(match str(operator) {
+    #|      "semantic_and" => SemanticAnd(code=str(code))
+    #|      _ => SemanticNot(code=str(code))
+    #|    })
+  )
+  m["return \"semantic_and\";"] = " Str(\"semantic_and\") "
+  m["return \"semantic_not\";"] = " Str(\"semantic_not\") "
+  m["return addComment( comment, true );"] = " add_comment(comment, true) "
+  m["return addComment( comment, false );"] = " add_comment(comment, false) "
+  m["return head + tail.join(\"\");"] = " Str(str(head) + joined(tail)) "
+  m["return createNode( \"literal\", {\n            value: value,\n            ignoreCase: ignoreCase !== null,\n        } );"] = (
+    #|
+    #|    create_node(Literal(value=str(value), ignore_case=!(ignoreCase is Null)))
+  )
+  m["return chars.join(\"\");"] = " Str(joined(chars)) "
+  m["return createNode( \"class\", {\n            parts: parts.filter( part => part !== \"\" ),\n            inverted: inverted !== null,\n            ignoreCase: ignoreCase !== null,\n        } );"] = (
+    #|
+    #|    let parts = arr(parts).filter_map(part => match part {
+    #|      Str("") => None
+    #|      Str(c) => Some(@runtime.ClassPart::Char(c))
+    #|      Arr([Str(a), Str(b)]) => Some(Range(a, b))
+    #|      _ => abort("bad class part")
+    #|    })
+    #|    create_node(Class(parts~, inverted=!(inverted is Null), ignore_case=!(ignoreCase is Null)))
+  )
+  m["if ( begin.charCodeAt( 0 ) > end.charCodeAt( 0 ) )\n\n            error( \"Invalid character range: \" + text() + \".\" );\n\n        return [ begin, end ];"] = (
+    #|
+    #|    let (b, e) = (str(begin), str(end))
+    #|    if b != "" && e != "" && b[0] > e[0] {
+    #|      ctx.error("Invalid character range: " + ctx.text() + ".")
+    #|    }
+    #|    Arr([begin, end])
+  )
+  m["return \"\";"] = " Str(\"\") "
+  m["return \"\\0\";"] = " Str(\"\\u{0}\") "
+  m["return \"\\b\";"] = " Str(\"\\u{8}\") "
+  m["return \"\\f\";"] = " Str(\"\\u{c}\") "
+  m["return \"\\n\";"] = " Str(\"\\n\") "
+  m["return \"\\r\";"] = " Str(\"\\r\") "
+  m["return \"\\t\";"] = " Str(\"\\t\") "
+  m["return \"\\v\";"] = " Str(\"\\u{b}\") "
+  m["return String.fromCharCode( parseInt( digits, 16 ) );"] = " Str(@runtime.string_of_code_units([hex(str(digits))])) "
+  m["return createNode( \"any\" );"] = " create_node(Any) "
+  m["error(\"Unbalanced brace.\");"] = " ctx.error(\"Unbalanced brace.\") "
+  m
+}
+
+///|
+fn is_peg_ws(c : UInt16) -> Bool {
+  c == ' ' ||
+  c == '\t' ||
+  c == '\n' ||
+  c == '\r' ||
+  c == 0x0B ||
+  c == 0x0C ||
+  c == 0xA0 ||
+  c == 0xFEFF ||
+  c == 0x2028 ||
+  c == 0x2029
+}
+
+///|
+/// Scans a PEG.js grammar and returns every `{ code }` block as
+/// `(is_initializer, code_body)`. Follows PEG.js' own lexical rules:
+/// strings (`"..."`, `'...'`), character classes (`[...]`), and comments
+/// (`//...`, `/*...*/`) are skipped, and code blocks match balanced `{` / `}`.
+fn scan_code_blocks(source : String) -> Array[(Bool, String)] raise {
+  let out : Array[(Bool, String)] = []
+  let n = source.length()
+  let mut i = 0
+  let mut seen_non_ws = false
+  while i < n {
+    let c = source[i]
+    if is_peg_ws(c) {
+      i += 1
+      continue
+    }
+    // Single-line comment
+    if c == '/' && i + 1 < n && source[i + 1] == '/' {
+      i += 2
+      while i < n &&
+            source[i] != '\n' &&
+            source[i] != '\r' &&
+            source[i] != 0x2028 &&
+            source[i] != 0x2029 {
+        i += 1
+      }
+      continue
+    }
+    // Multi-line comment
+    if c == '/' && i + 1 < n && source[i + 1] == '*' {
+      i += 2
+      while i + 1 < n && !(source[i] == '*' && source[i + 1] == '/') {
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    // String literal
+    if c == '"' || c == '\'' {
+      seen_non_ws = true
+      let quote = c
+      i += 1
+      while i < n && source[i] != quote {
+        if source[i] == '\\' {
+          i += 2
+        } else {
+          i += 1
+        }
+      }
+      i += 1
+      continue
+    }
+    // Character class
+    if c == '[' {
+      seen_non_ws = true
+      i += 1
+      while i < n && source[i] != ']' {
+        if source[i] == '\\' {
+          i += 2
+        } else {
+          i += 1
+        }
+      }
+      i += 1
+      continue
+    }
+    // Code block
+    if c == '{' {
+      let is_init = !seen_non_ws
+      seen_non_ws = true
+      let start = i + 1
+      let mut depth = 1
+      i += 1
+      while i < n && depth > 0 {
+        if source[i] == '{' {
+          depth += 1
+        } else if source[i] == '}' {
+          depth -= 1
+        }
+        i += 1
+      }
+      if depth != 0 {
+        fail("unbalanced brace in grammar")
+      }
+      out.push((is_init, source[start:i - 1].to_owned()))
+      continue
+    }
+    seen_non_ws = true
+    i += 1
+  }
+  out
+}
+
+///|
+fn is_word_code_unit(c : UInt16) -> Bool {
+  (c >= 'a' && c <= 'z') ||
+  (c >= 'A' && c <= 'Z') ||
+  (c >= '0' && c <= '9') ||
+  c == '_'
+}
+
+///|
+fn replace_word(s : String, old : String, replacement : String) -> String {
+  let sb = StringBuilder()
+  let n = s.length()
+  let m = old.length()
+  let mut i = 0
+  while i < n {
+    if i + m <= n && s[i:i + m] == old {
+      let prev_ok = i == 0 || !is_word_code_unit(s[i - 1])
+      let next_ok = i + m == n || !is_word_code_unit(s[i + m])
+      if prev_ok && next_ok {
+        sb.write_string(replacement)
+        i += m
+        continue
+      }
+    }
+    sb.write_view(s[i:i + 1])
+    i += 1
+  }
+  sb.to_string()
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() >= 2 && (args[1] == "-h" || args[1] == "--help") {
+    @stdio.stdout.text.write(
+      "Usage: moon run --target native tools/gen-self-host.mbtx\n",
+    )
+    return
+  }
+  let source = @fs.read_text(".repos/pegjs/src/parser.pegjs")
+  let codes = scan_code_blocks(source)
+  let blocks = blocks_map()
+  let mut out = source
+  for item in codes {
+    let (is_init, code) = item
+    let key = code.trim().to_owned()
+    let mbt = if is_init {
+      initializer_mbt
+    } else {
+      match blocks.get(key) {
+        Some(v) => v
+        None => fail("no translation for code block: \{key}")
+      }
+    }
+    out = out.replace_all(old="{" + code + "}", new="{" + mbt + "\n}")
+  }
+  out = replace_word(out, "displayName", "display_name")
+  out = replace_word(out, "ignoreCase", "ignore_case_flag")
+  out = "// PEG.js' grammar (src/parser.pegjs) with MoonBit code blocks.\n" +
+    "// Generated by tools/gen-self-host.mbtx. DO NOT EDIT.\n\n" +
+    out
+  @fs.mkdir("internal/self_host", recursive=true, allow_existing=true)
+  @fs.write_text("internal/self_host/parser.pegjs", out)
+  println("translated \{codes.length()} code blocks")
+}
