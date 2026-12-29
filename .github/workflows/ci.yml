@@ -77,7 +77,7 @@ jobs:
       - name: Regenerate
         run: |
           moon update
-          tools/regenerate.sh
+          moon run --target native tools/regenerate.mbtx
 
       - name: No differences
         run: |

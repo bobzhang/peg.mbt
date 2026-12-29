@@ -1,0 +1,803 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+let grammars_per_package : Int32 = 30
+
+///|
+let loc_mbt : String = "{ filename: None, start: { offset: 1, line: 1, column: 2 }, end: { offset: 2, line: 1, column: 3 } }"
+
+///|
+priv struct BlockTranslation {
+  code : String
+  uses : Array[String]
+}
+
+///|
+fn add_block(
+  b : Map[String, BlockTranslation],
+  js : String,
+  code : String,
+  uses~ : Array[String] = [],
+) -> Unit {
+  b[js] = { code, uses, }
+}
+
+///|
+fn blocks_table() -> Map[String, BlockTranslation] {
+  let b : Map[String, BlockTranslation] = Map([])
+  add_block(b, "return 'a';", "Str(\"a\")")
+  add_block(b, "return 'b';", "Str(\"b\")")
+  add_block(b, "return 'c';", "Str(\"c\")")
+  add_block(b, "return n;", "Num(n.val)")
+  add_block(b, "n++;", "n.val += 1.0\nUndefined")
+  add_block(b, "return result;", "result.val")
+  add_block(b, "return true;", "true")
+  add_block(b, "return false;", "false")
+  add_block(b, "return a === 'a';", "a is Str(\"a\")", uses=["a"])
+  add_block(b, "return b === undefined;", "b is Undefined", uses=["b"])
+  add_block(b, "return b === 'b';", "b is Str(\"b\")", uses=["b"])
+  add_block(b, "return a;", "a", uses=["a"])
+  add_block(b, "return v === 42;", "v == 42")
+  add_block(b, "return f() === 42;", "f() == 42")
+  add_block(
+    b, "result = options; return true;", "result.val = Obj(ctx.options())\ntrue",
+  )
+  add_block(
+    b, "result = location(); return true;", "result.val = ctx.location().to_value()\ntrue",
+  )
+  add_block(b, "return val;", "val", uses=["val"])
+  add_block(b, "return offset();", "Num(ctx.offset().to_double())")
+  add_block(
+    b, "return range();", "let (s, e) = ctx.range()\nArr([Num(s.to_double()), Num(e.to_double())])",
+  )
+  add_block(b, "return a !== 'a';", "!(a is Str(\"a\"))", uses=["a"])
+  add_block(b, "return b !== undefined;", "!(b is Undefined)", uses=["b"])
+  add_block(b, "return b !== 'b';", "!(b is Str(\"b\"))", uses=["b"])
+  add_block(b, "return v !== 42;", "v != 42")
+  add_block(b, "return f() !== 42;", "f() != 42")
+  add_block(
+    b, "result = options; return false;", "result.val = Obj(ctx.options())\nfalse",
+  )
+  add_block(
+    b, "result = location(); return false;", "result.val = ctx.location().to_value()\nfalse",
+  )
+  add_block(b, "return n > 0;", "js_number(n) > 0.0", uses=["n"])
+  add_block(b, "return 42;", "Num(42.0)")
+  add_block(b, "return [a, b, c];", "Arr([a, b, c])", uses=["a", "b", "c"])
+  add_block(b, "return b;", "b", uses=["b"])
+  add_block(b, "return v;", "Num(v.to_double())")
+  add_block(b, "return f();", "Num(f().to_double())")
+  add_block(b, "return options;", "Obj(ctx.options())")
+  add_block(b, "return text();", "Str(ctx.text())")
+  add_block(
+    b, "result = location();", "result.val = ctx.location().to_value()\nUndefined",
+  )
+  add_block(b, "expected('a');", "ctx.expected(\"a\")")
+  add_block(
+    b,
+    "expected('a', {\n    start: { offset: 1, line: 1, column: 2 },\n    end: { offset: 2, line: 1, column: 3 }\n  });",
+    "ctx.expected(\"a\", location=" + loc_mbt + ")",
+  )
+  add_block(b, "error('a');", "ctx.error(\"a\")")
+  add_block(
+    b,
+    "error('a', {\n    start: { offset: 1, line: 1, column: 2 },\n    end: { offset: 2, line: 1, column: 3 }\n  });",
+    "ctx.error(\"a\", location=" + loc_mbt + ")",
+  )
+  add_block(b, "throw 'Boom!';", "fail(\"Boom!\")")
+  add_block(
+    b,
+    "return tail.reduce(function(result, element) {\n          if (element[0] === '+') { return result + element[1]; }\n          if (element[0] === '-') { return result - element[1]; }\n        }, head);",
+    "js_reduce(head, tail, \"+\", \"-\")",
+    uses=["head", "tail"],
+  )
+  add_block(
+    b,
+    "return tail.reduce(function(result, element) {\n              if (element[0] === '*') { return result * element[1]; }\n              if (element[0] === '/') { return result / element[1]; }\n            }, head);",
+    "js_reduce(head, tail, \"*\", \"/\")",
+    uses=["head", "tail"],
+  )
+  add_block(
+    b,
+    "return parseInt(digits.join(''), 10);",
+    "Num(js_number(js_join(digits, \"\")))",
+    uses=["digits"],
+  )
+  add_block(b, "return expr;", "expr", uses=["expr"])
+  add_block(
+    b,
+    "return begin + ns.join('') + end;",
+    "js_add(js_add(begin, js_join(ns, \"\")), end)",
+    uses=["begin", "ns", "end"],
+  )
+  add_block(b, "return z;", "z", uses=["z"])
+  b
+}
+
+///|
+fn initializers_table() -> Map[String, String] {
+  let m : Map[String, String] = Map([])
+  m["var n = 0;"] = "let n = Ref(0.0)"
+  m["var result = 42;"] = "let result : Ref[@runtime.Value[Unit]] = Ref(Num(42.0))"
+  m["var result = options;"] = "let result : Ref[@runtime.Value[Unit]] = Ref(Obj(ctx.options()))"
+  m["var v = 42"] = "let v = 42"
+  m["function f() { return 42; }"] = "fn f() { 42 }"
+  m["var result;"] = "let result : Ref[@runtime.Value[Unit]] = Ref(Undefined)"
+  m
+}
+
+///|
+fn has_lone_surrogate(s : String) -> Bool {
+  for i = 0; i < s.length(); {
+    let c = s[i].to_int()
+    if c >= 0xD800 && c <= 0xDBFF {
+      if i + 1 >= s.length() {
+        return true
+      }
+      let d = s[i + 1].to_int()
+      if !(d >= 0xDC00 && d <= 0xDFFF) {
+        return true
+      }
+      continue i + 2
+    } else if c >= 0xDC00 && c <= 0xDFFF {
+      return true
+    }
+    continue i + 1
+  }
+  false
+}
+
+///|
+fn mbt_string(s : String) -> String {
+  if has_lone_surrogate(s) {
+    let sb = StringBuilder()
+    sb.write_string("@runtime.string_of_code_units([")
+    for i = 0; i < s.length(); i = i + 1 {
+      if i > 0 {
+        sb.write_string(", ")
+      }
+      sb.write_string("0x\{s[i].to_int().to_string(radix=16)}")
+    }
+    sb.write_string("])")
+    return sb.to_string()
+  }
+  let sb = StringBuilder()
+  sb.write_char('"')
+  for ch in s {
+    let cp = ch.to_int()
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '"' => sb.write_string("\\\"")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      '\t' => sb.write_string("\\t")
+      _ =>
+        if cp < 0x20 || cp >= 0x7F {
+          sb.write_string("\\u{\{cp.to_string(radix=16)}}")
+        } else {
+          sb.write_char(ch)
+        }
+    }
+  }
+  sb.write_char('"')
+  sb.to_string()
+}
+
+///|
+fn normalize_string(s : String) -> String {
+  let sb = StringBuilder()
+  for i = 0; i < s.length(); {
+    let c = s[i].to_int()
+    if c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length() {
+      let d = s[i + 1].to_int()
+      if d >= 0xDC00 && d <= 0xDFFF {
+        sb.write_view(s[i:i + 2])
+        continue i + 2
+      }
+    }
+    if c >= 0xD800 && c <= 0xDFFF {
+      sb.write_string("<lone:\{c.to_string(radix=16)}>")
+    } else {
+      sb.write_char(c.unsafe_to_char())
+    }
+    continue i + 1
+  }
+  sb.to_string()
+}
+
+///|
+fn normalize_json(j : Json) -> Json {
+  match j {
+    String(s) => Json::string(normalize_string(s))
+    Array(xs) => Json::array(xs.map(normalize_json))
+    Object(m) => {
+      let r : Map[String, Json] = Map([])
+      for k, v in m {
+        r[normalize_string(k)] = normalize_json(v)
+      }
+      Json::object(r)
+    }
+    _ => j
+  }
+}
+
+///|
+fn as_object(j : Json) -> Map[String, Json] raise {
+  match j {
+    Object(m) => m
+    _ => fail("expected JSON object")
+  }
+}
+
+///|
+fn as_array(j : Json) -> Array[Json] raise {
+  match j {
+    Array(xs) => xs
+    _ => fail("expected JSON array")
+  }
+}
+
+///|
+fn as_string(j : Json) -> String raise {
+  match j {
+    String(s) => s
+    _ => fail("expected JSON string")
+  }
+}
+
+///|
+fn as_bool(j : Json) -> Bool raise {
+  match j {
+    True => true
+    False => false
+    _ => fail("expected JSON bool")
+  }
+}
+
+///|
+fn as_int(j : Json) -> Int32 raise {
+  match j {
+    Number(n, ..) => n.to_int()
+    _ => fail("expected JSON number")
+  }
+}
+
+///|
+fn json_truthy(j : Json?) -> Bool {
+  match j {
+    None | Some(Null) | Some(False) => false
+    Some(True) => true
+    Some(Number(n, ..)) => n != 0.0 && !n.is_nan()
+    Some(String(s)) => !s.is_empty()
+    Some(Array(_)) | Some(Object(_)) => true
+  }
+}
+
+///|
+fn plain_options(j : Json?) -> Map[String, Json] {
+  match j {
+    Some(Object(m)) => if m.contains("$") { Map([]) } else { m }
+    _ => Map([])
+  }
+}
+
+///|
+fn error_json(e : Json) -> Json raise {
+  let m = as_object(e)
+  let r : Map[String, Json] = Map([])
+  for k in ["name", "message", "location", "expected", "found"] {
+    if m.get(k) is Some(v) {
+      r[k] = v
+    }
+  }
+  Json::object(r)
+}
+
+///|
+fn is_label(l : String) -> Bool {
+  if l.is_empty() || l == "_" {
+    return false
+  }
+  let c0 = l[0]
+  if !((c0 >= 'a' && c0 <= 'z') || c0 == '_') {
+    return false
+  }
+  for i = 1; i < l.length(); i = i + 1 {
+    let c = l[i]
+    if !((c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') ||
+      c == '_') {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn is_peg_ws(c : UInt16) -> Bool {
+  c == ' ' ||
+  c == '\t' ||
+  c == '\n' ||
+  c == '\r' ||
+  c == 0x0B ||
+  c == 0x0C ||
+  c == 0xA0 ||
+  c == 0xFEFF ||
+  c == 0x2028 ||
+  c == 0x2029
+}
+
+///|
+fn is_ident_char(c : UInt16) -> Bool {
+  (c >= 'a' && c <= 'z') ||
+  (c >= 'A' && c <= 'Z') ||
+  (c >= '0' && c <= '9') ||
+  c == '_' ||
+  c == '$' ||
+  c >= 0x80
+}
+
+///|
+/// Scans a PEG.js grammar for label identifiers (any identifier followed by
+/// optional whitespace/comments and `:`) and `{ code }` blocks
+/// `(is_initializer, code_body)`. Returns `None` if braces are unbalanced.
+fn scan_grammar(source : String) -> (Array[String], Array[(Bool, String)])? {
+  let labels : Array[String] = []
+  let codes : Array[(Bool, String)] = []
+  let n = source.length()
+  let mut i = 0
+  let mut seen_non_ws = false
+  let mut last_ident : String? = None
+  while i < n {
+    let c = source[i]
+    if is_peg_ws(c) {
+      i += 1
+      continue
+    }
+    // Single-line comment
+    if c == '/' && i + 1 < n && source[i + 1] == '/' {
+      i += 2
+      while i < n &&
+            source[i] != '\n' &&
+            source[i] != '\r' &&
+            source[i] != 0x2028 &&
+            source[i] != 0x2029 {
+        i += 1
+      }
+      continue
+    }
+    // Multi-line comment
+    if c == '/' && i + 1 < n && source[i + 1] == '*' {
+      i += 2
+      while i + 1 < n && !(source[i] == '*' && source[i + 1] == '/') {
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    // Label colon
+    if c == ':' {
+      if last_ident is Some(id) {
+        labels.push(id)
+      }
+      last_ident = None
+      seen_non_ws = true
+      i += 1
+      continue
+    }
+    // String literal
+    if c == '"' || c == '\'' {
+      last_ident = None
+      seen_non_ws = true
+      let quote = c
+      i += 1
+      while i < n && source[i] != quote {
+        if source[i] == '\\' {
+          i += 2
+        } else {
+          i += 1
+        }
+      }
+      i += 1
+      continue
+    }
+    // Character class
+    if c == '[' {
+      last_ident = None
+      seen_non_ws = true
+      i += 1
+      while i < n && source[i] != ']' {
+        if source[i] == '\\' {
+          i += 2
+        } else {
+          i += 1
+        }
+      }
+      i += 1
+      continue
+    }
+    // Code block
+    if c == '{' {
+      last_ident = None
+      let is_init = !seen_non_ws
+      seen_non_ws = true
+      let start = i + 1
+      let mut depth = 1
+      i += 1
+      while i < n && depth > 0 {
+        if source[i] == '{' {
+          depth += 1
+        } else if source[i] == '}' {
+          depth -= 1
+        }
+        i += 1
+      }
+      if depth != 0 {
+        return None
+      }
+      codes.push((is_init, source[start:i - 1].to_owned()))
+      continue
+    }
+    // Identifier
+    if is_ident_char(c) {
+      seen_non_ws = true
+      let start = i
+      i += 1
+      while i < n && is_ident_char(source[i]) {
+        i += 1
+      }
+      last_ident = Some(source[start:i].to_owned())
+      continue
+    }
+    last_ident = None
+    seen_non_ws = true
+    i += 1
+  }
+  Some((labels, codes))
+}
+
+///|
+priv enum TranslateResult {
+  Translated(String)
+  Skip(String)
+}
+
+///|
+async fn translate(
+  grammar : String,
+  blocks : Map[String, BlockTranslation],
+  initializers : Map[String, String],
+  tmp_file : String,
+) -> TranslateResult {
+  let (labels, codes) = match scan_grammar(grammar) {
+    Some(pair) => pair
+    None => return Skip("syntax")
+  }
+  for l in labels {
+    if !is_label(l) {
+      return Skip("label")
+    }
+  }
+  let mut source = grammar
+  let mut needs_scope_check = false
+  for item in codes {
+    let (is_init, code) = item
+    let key = code.trim().to_owned()
+    let mbt : String = if is_init {
+      match initializers.get(key) {
+        Some(v) => v
+        None => return Skip("code")
+      }
+    } else {
+      match blocks.get(key) {
+        Some(b) => {
+          if !b.uses.is_empty() {
+            needs_scope_check = true
+          }
+          b.code
+        }
+        None => return Skip("code")
+      }
+    }
+    source = source.replace_all(old="{" + code + "}", new="{\n" + mbt + "\n}")
+  }
+  // Labels referenced by translations must be in scope.
+  if needs_scope_check {
+    @fs.write_text(tmp_file, grammar)
+    let res = @process.run(
+      "node",
+      ["tools/dump.js", tmp_file],
+      stdout=Collect,
+      stderr=Discard,
+      accepted_exit_code=_ => true,
+    )
+    if res.exit_code != 0 {
+      return Skip("compile")
+    }
+    let dumped = as_object(@json.parse(res.stdout_text()))
+    let ast = as_object(dumped["ast"])
+    for f_json in as_array(ast["functions"]) {
+      let f = as_object(f_json)
+      let body = as_string(f["body"]).trim().to_owned()
+      if blocks.get(body) is Some(b) && !b.uses.is_empty() {
+        let params = as_array(f["params"]).map(as_string)
+        for l in b.uses {
+          if !params.contains(l) {
+            return Skip("scope")
+          }
+        }
+      }
+    }
+  }
+  Translated(source)
+}
+
+///|
+priv struct ParseRecord {
+  input : String
+  options : Json
+  expected : Json
+}
+
+///|
+priv struct VariantEntry {
+  start : Array[String]?
+  cache : Bool
+  trace : Bool
+  size : Bool
+  parses : Map[String, ParseRecord]
+}
+
+///|
+priv struct GrammarEntry {
+  variants : Map[String, VariantEntry]
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() >= 2 && (args[1] == "-h" || args[1] == "--help") {
+    @stdio.stdout.text.write(
+      "Usage: moon run --target native tools/gen-codegen-corpus.mbtx\n",
+    )
+    return
+  }
+  let blocks = blocks_table()
+  let initializers = initializers_table()
+  let pegmbt = "_build/native/debug/build/cmd/pegmbt/pegmbt.exe"
+
+  let raw = @fs.read_text("tools/corpus.jsonl")
+  let gens : Array[Map[String, Json]] = []
+  let parses_by_gen : Map[Int32, Array[Map[String, Json]]] = Map([])
+  for line_view in raw.trim().split("\n") {
+    let line = line_view.to_owned()
+    if line.is_empty() {
+      continue
+    }
+    let rec = as_object(@json.parse(line))
+    match rec.get("kind") {
+      Some(String("generate")) => if as_bool(rec["ok"]) { gens.push(rec) }
+      Some(String("parse")) => {
+        let gen_id = as_int(rec["gen"])
+        match parses_by_gen.get(gen_id) {
+          Some(xs) => xs.push(rec)
+          None => parses_by_gen[gen_id] = [rec]
+        }
+      }
+      _ => ()
+    }
+  }
+
+  let tmp_dir = @fs.tmpdir(prefix="pegmbt-")
+  let tmp_file = "\{tmp_dir}/g.pegjs"
+  let translate_cache : Map[String, TranslateResult] = Map([])
+  let grammars : Map[String, GrammarEntry] = Map([])
+  let skipped : Map[String, Int32] = Map([])
+  for g in gens {
+    let o = plain_options(g.get("options"))
+    if o.contains("plugins") || o.contains("output") || o.contains("context") {
+      continue
+    }
+    let grammar_src = as_string(g["grammar"])
+    let tr = match translate_cache.get(grammar_src) {
+      Some(cached) => cached
+      None => {
+        let res = translate(grammar_src, blocks, initializers, tmp_file)
+        translate_cache[grammar_src] = res
+        res
+      }
+    }
+    let translated = match tr {
+      Skip(reason) => {
+        skipped[reason] = skipped.get(reason).unwrap_or(0) + 1
+        continue
+      }
+      Translated(s) => s
+    }
+    let entry = match grammars.get(translated) {
+      Some(e) => e
+      None => {
+        let e : GrammarEntry = { variants: Map([]), }
+        grammars[translated] = e
+        e
+      }
+    }
+    let start : Array[String]? = match o.get("allowedStartRules") {
+      Some(Array(xs)) => Some(xs.map(as_string))
+      _ => None
+    }
+    let cache = json_truthy(o.get("cache"))
+    let trace = json_truthy(o.get("trace"))
+    let size = o.get("optimize") == Some(Json::string("size"))
+    let vkey_obj : Map[String, Json] = Map([])
+    if start is Some(xs) {
+      vkey_obj["start"] = Json::array(xs.map(Json::string))
+    }
+    vkey_obj["cache"] = Json::boolean(cache)
+    vkey_obj["trace"] = Json::boolean(trace)
+    vkey_obj["size"] = Json::boolean(size)
+    let vkey = Json::object(vkey_obj).stringify()
+    let variant = match entry.variants.get(vkey) {
+      Some(v) => v
+      None => {
+        let v : VariantEntry = { start, cache, trace, size, parses: Map([]), }
+        entry.variants[vkey] = v
+        v
+      }
+    }
+    let gen_id = as_int(g["id"])
+    if parses_by_gen.get(gen_id) is Some(ps) {
+      for p in ps {
+        let po = Json::object(plain_options(p.get("options")))
+        let input = as_string(p["input"])
+        let k = Json::array([Json::string(input), po]).stringify()
+        if !variant.parses.contains(k) {
+          let expected : Json = if as_bool(p["ok"]) {
+            { "ok": p["result"] }
+          } else {
+            { "error": error_json(p["error"]) }
+          }
+          variant.parses[k] = { input, options: po, expected, }
+        }
+      }
+    }
+  }
+
+  let out_dir = "internal/codegen_corpus"
+  @fs.remove(out_dir, recursive=true, allow_missing=true)
+  let helpers = @fs.read_text("tools/codegen-corpus-helpers.mbt")
+  let list = grammars.to_array()
+  let mut parser_count = 0
+  let mut parse_count = 0
+  let pkg_config =
+    #|import {
+    #|  "bobzhang/peg/runtime",
+    #|  "bobzhang/peg/vm",
+    #|  "bobzhang/peg/bytecode",
+    #|}
+    #|import {
+    #|  "bobzhang/peg/internal/fixture",
+    #|  "moonbitlang/core/json",
+    #|} for "test"
+    #|
+  for pk = 0; pk * grammars_per_package < list.length(); pk = pk + 1 {
+    let dir = "\{out_dir}/p\{pk}"
+    @fs.mkdir(dir, recursive=true, allow_existing=true)
+    @fs.write_text("\{dir}/moon.pkg", pkg_config)
+    @fs.write_text("\{dir}/helpers.mbt", helpers)
+    let test_lines : Array[String] = [
+      "// Code generated by tools/gen-codegen-corpus.mbtx. DO NOT EDIT.", "", "///|",
+      "let cases : Array[(String, Bool, (String, Map[String, @runtime.Value[Unit]], @runtime.Tracer[Unit]?) -> @runtime.Value[Unit] raise, Array[(String, String, String)])] = [",
+    ]
+    let start_idx = pk * grammars_per_package
+    let end_idx = if start_idx + grammars_per_package < list.length() {
+      start_idx + grammars_per_package
+    } else {
+      list.length()
+    }
+    for gi = 0; gi < end_idx - start_idx; gi = gi + 1 {
+      let (source, entry) = list[start_idx + gi]
+      @fs.write_text(tmp_file, source)
+      let variants = entry.variants.values().collect()
+      for vi = 0; vi < variants.length(); vi = vi + 1 {
+        let v = variants[vi]
+        let prefix = "g\{gi}v\{vi}_"
+        let cmd_args : Array[String] = [
+          tmp_file,
+          "-o",
+          "\{dir}/\{prefix}parser.mbt",
+          "--name-prefix",
+          prefix,
+        ]
+        if v.start is Some(xs) {
+          cmd_args.push("-a")
+          cmd_args.push(xs.join(","))
+        }
+        if v.cache {
+          cmd_args.push("--cache")
+        }
+        if v.trace {
+          cmd_args.push("--trace")
+        }
+        if v.size {
+          cmd_args.push("-O")
+          cmd_args.push("size")
+        }
+        ignore(
+          @process.run(pegmbt, cmd_args, stdout=Inherit, stderr=Inherit, accepted_exit_code=code => {
+            code == 0
+          }),
+        )
+        parser_count += 1
+        test_lines.push(
+          "  (" +
+          mbt_string(prefix) +
+          ", " +
+          v.trace.to_string() +
+          ", (input, options, tracer) => @p\{pk}.\{prefix}parse(input, options~, tracer?), [",
+        )
+        for _, p in v.parses {
+          parse_count += 1
+          test_lines.push(
+            "    (" +
+            mbt_string(p.input) +
+            ", " +
+            mbt_string(normalize_json(p.options).stringify()) +
+            ", " +
+            mbt_string(normalize_json(p.expected).stringify()) +
+            "),",
+          )
+        }
+        test_lines.push("  ]),")
+      }
+    }
+    test_lines.push("]")
+    test_lines.push("")
+    test_lines.push(
+      (
+        #|///|
+        #|test "generated parsers match PEG.js" {
+        #|  let mut failures = 0
+        #|  for c in cases {
+        #|    let (name, trace, parse, parses) = c
+        #|    for p in parses {
+        #|      let (input, options_text, expected_text) = p
+        #|      let options = @fixture.parse_options(options_text)
+        #|      let tracer : @runtime.Tracer[Unit]? = if trace { Some({ trace: _ => () }) } else { None }
+        #|      let actual = @fixture.outcome(() => parse(input, options, tracer))
+        #|      let expected = @json.parse(expected_text)
+        #|      if actual != expected {
+        #|        failures += 1
+        #|        if failures <= 5 {
+        #|          println("\{name} differs on \{input} \{options_text}")
+        #|          println("  expected: \{expected.stringify()}")
+        #|          println("  actual:   \{actual.stringify()}")
+        #|        }
+        #|      }
+        #|    }
+        #|  }
+        #|  assert_eq(failures, 0)
+        #|}
+        #|
+      ),
+    )
+    @fs.write_text("\{dir}/cases_test.mbt", test_lines.join("\n"))
+  }
+  @fs.remove(tmp_dir, recursive=true, allow_missing=true)
+  let skipped_parts : Array[String] = []
+  for k, v in skipped {
+    skipped_parts.push("\{k}: \{v}")
+  }
+  println(
+    "grammars: \{grammars.length()} parsers: \{parser_count} parses: \{parse_count} skipped generate records: { \{skipped_parts.join(", ")} }",
+  )
+}

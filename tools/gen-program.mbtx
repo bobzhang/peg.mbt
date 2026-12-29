@@ -1,0 +1,298 @@
+----
+import {
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn has_lone_surrogate(s : String) -> Bool {
+  for i = 0; i < s.length(); {
+    let c = s[i].to_int()
+    if c >= 0xD800 && c <= 0xDBFF {
+      if i + 1 >= s.length() {
+        return true
+      }
+      let d = s[i + 1].to_int()
+      if !(d >= 0xDC00 && d <= 0xDFFF) {
+        return true
+      }
+      continue i + 2
+    } else if c >= 0xDC00 && c <= 0xDFFF {
+      return true
+    }
+    continue i + 1
+  }
+  false
+}
+
+///|
+fn mbt_string(s : String) -> String {
+  if has_lone_surrogate(s) {
+    let sb = StringBuilder()
+    sb.write_string("@runtime.string_of_code_units([")
+    for i = 0; i < s.length(); i = i + 1 {
+      if i > 0 {
+        sb.write_string(", ")
+      }
+      sb.write_string("0x\{s[i].to_int().to_string(radix=16)}")
+    }
+    sb.write_string("])")
+    return sb.to_string()
+  }
+  let sb = StringBuilder()
+  sb.write_char('"')
+  for ch in s {
+    let cp = ch.to_int()
+    match ch {
+      '\\' => sb.write_string("\\\\")
+      '"' => sb.write_string("\\\"")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      '\t' => sb.write_string("\\t")
+      _ =>
+        if cp < 0x20 || cp >= 0x7F {
+          sb.write_string("\\u{\{cp.to_string(radix=16)}}")
+        } else {
+          sb.write_char(ch)
+        }
+    }
+  }
+  sb.write_char('"')
+  sb.to_string()
+}
+
+///|
+fn basename(path : String) -> String {
+  let mut last = -1
+  for i = 0; i < path.length(); i = i + 1 {
+    let c = path[i]
+    if c == '/' || c == '\\' {
+      last = i
+    }
+  }
+  if last < 0 {
+    path
+  } else {
+    path[last + 1:].to_owned()
+  }
+}
+
+///|
+fn as_object(j : Json) -> Map[String, Json] raise {
+  match j {
+    Object(m) => m
+    _ => fail("expected JSON object")
+  }
+}
+
+///|
+fn as_array(j : Json) -> Array[Json] raise {
+  match j {
+    Array(xs) => xs
+    _ => fail("expected JSON array")
+  }
+}
+
+///|
+fn as_string(j : Json) -> String raise {
+  match j {
+    String(s) => s
+    _ => fail("expected JSON string")
+  }
+}
+
+///|
+fn as_bool(j : Json) -> Bool raise {
+  match j {
+    True => true
+    False => false
+    _ => fail("expected JSON bool")
+  }
+}
+
+///|
+fn as_int(j : Json) -> Int32 raise {
+  match j {
+    Number(n, ..) => n.to_int()
+    _ => fail("expected JSON number")
+  }
+}
+
+///|
+fn json_truthy(j : Json?) -> Bool {
+  match j {
+    None | Some(Null) | Some(False) => false
+    Some(True) => true
+    Some(Number(n, ..)) => n != 0.0 && !n.is_nan()
+    Some(String(s)) => !s.is_empty()
+    Some(Array(_)) | Some(Object(_)) => true
+  }
+}
+
+///|
+fn mbt_parts(parts : Array[Json]) -> String raise {
+  let rendered : Array[String] = []
+  for p in parts {
+    match p {
+      Array(pair) =>
+        rendered.push(
+          "Range(\{mbt_string(as_string(pair[0]))}, \{mbt_string(as_string(pair[1]))})",
+        )
+      String(s) => rendered.push("Char(\{mbt_string(s)})")
+      _ => fail("unexpected class part")
+    }
+  }
+  "[" + rendered.join(", ") + "]"
+}
+
+///|
+fn mbt_expectation(e : Json) -> String raise {
+  let m = as_object(e)
+  match as_string(m["type"]) {
+    "rule" => "Other(description=\{mbt_string(as_string(m["value"]))})"
+    "literal" =>
+      "Literal(text=\{mbt_string(as_string(m["value"]))}, ignore_case=\{as_bool(m["ignoreCase"])})"
+    "class" =>
+      "Class(parts=\{mbt_parts(as_array(m["value"]))}, inverted=\{as_bool(m["inverted"])}, ignore_case=\{as_bool(m["ignoreCase"])})"
+    "any" => "Any"
+    t => fail("unknown expectation \{t}")
+  }
+}
+
+///|
+fn mbt_int_array(xs : Array[Int32], indent : String) -> String {
+  let lines : Array[String] = []
+  for i = 0; i < xs.length(); i = i + 16 {
+    let end = if i + 16 < xs.length() { i + 16 } else { xs.length() }
+    let chunk : Array[String] = []
+    for j = i; j < end; j = j + 1 {
+      chunk.push(xs[j].to_string())
+    }
+    lines.push(indent + "  " + chunk.join(", ") + ",")
+  }
+  "[\n" + lines.join("\n") + "\n" + indent + "]"
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() >= 2 && (args[1] == "-h" || args[1] == "--help") {
+    @stdio.stdout.text.write(
+      "Usage: moon run --target native tools/gen-program.mbtx -- <grammar.pegjs> <binding-name> [options-json]\n",
+    )
+    return
+  }
+  if args.length() < 3 {
+    @stdio.stderr.text.write(
+      "Usage: moon run --target native tools/gen-program.mbtx -- <grammar.pegjs> <binding-name> [options-json]\n",
+    )
+    @env.exit(1)
+  }
+  let grammar_path = args[1]
+  let binding_name = args[2]
+  let opts_str = if args.length() >= 4 { args[3] } else { "{}" }
+  let options = as_object(@json.parse(opts_str))
+
+  let dump_args : Array[String] = ["tools/dump.js", grammar_path]
+  if args.length() >= 4 {
+    dump_args.push(opts_str)
+  }
+  let res = @process.run("node", dump_args, stdout=Collect, stderr=Inherit, accepted_exit_code=code => {
+    code == 0
+  })
+  let dumped = as_object(@json.parse(res.stdout_text()))
+  let ast = as_object(dumped["ast"])
+
+  let features : Map[String, Json] = match options.get("features") {
+    Some(Object(m)) => m
+    _ => Map([])
+  }
+  let use_feature = fn(name : String) -> Bool {
+    match features.get(name) {
+      Some(v) => json_truthy(Some(v))
+      None => true
+    }
+  }
+
+  let i2 = "    "
+  let out : Array[String] = []
+  out.push(
+    "// Code generated by tools/gen-program.mbtx from \{basename(grammar_path)}. DO NOT EDIT.",
+  )
+  out.push("")
+  out.push("///|")
+  out.push("let \{binding_name} : @bytecode.Program = {")
+  out.push("  opcodes: @bytecode.default_opcodes,")
+  out.push("  rules: [")
+  let rules = as_array(ast["rules"])
+  for rule_json in rules {
+    let rule = as_object(rule_json)
+    let rname = as_string(rule["name"])
+    let bytecode = as_array(rule["bytecode"]).map(as_int)
+    out.push(
+      "    { name: \{mbt_string(rname)}, bytecode: \{mbt_int_array(bytecode, i2)} },",
+    )
+  }
+  out.push("  ],")
+  let literals = as_array(ast["literals"]).map(x => mbt_string(as_string(x)))
+  out.push("  literals: [" + literals.join(", ") + "],")
+  out.push("  classes: [")
+  for c_json in as_array(ast["classes"]) {
+    let c = as_object(c_json)
+    out.push(
+      "    { parts: \{mbt_parts(as_array(c["value"]))}, inverted: \{as_bool(c["inverted"])}, ignore_case: \{as_bool(c["ignoreCase"])} },",
+    )
+  }
+  out.push("  ],")
+  out.push("  expectations: [")
+  for e in as_array(ast["expectations"]) {
+    out.push("    \{mbt_expectation(e)},")
+  }
+  out.push("  ],")
+  out.push("  functions: [")
+  for f_json in as_array(ast["functions"]) {
+    let f = as_object(f_json)
+    let params = as_array(f["params"]).map(p => mbt_string(as_string(p)))
+    out.push(
+      "    { predicate: \{as_bool(f["predicate"])}, params: [" +
+      params.join(", ") +
+      "], body: \{mbt_string(as_string(f["body"]))} },",
+    )
+  }
+  out.push("  ],")
+  let init_str = match ast.get("initializer") {
+    Some(Object(init_obj)) => "Some(\{mbt_string(as_string(init_obj["code"]))})"
+    _ => "None"
+  }
+  out.push("  initializer: \{init_str},")
+  let start_rules : Array[String] = match options.get("allowedStartRules") {
+    Some(Array(xs)) => xs.map(as_string)
+    _ => [as_string(as_object(rules[0])["name"])]
+  }
+  out.push(
+    "  allowed_start_rules: [" + start_rules.map(mbt_string).join(", ") + "],",
+  )
+  out.push("  cache: \{json_truthy(options.get("cache"))},")
+  out.push("  trace: \{json_truthy(options.get("trace"))},")
+  out.push("  features: {")
+  let feature_pairs : Array[(String, String)] = [
+    ("text", "text"),
+    ("offset", "offset"),
+    ("range", "range"),
+    ("location", "location"),
+    ("expected", "expected"),
+    ("error", "error"),
+    ("filename", "filename"),
+    ("default_tracer", "DefaultTracer"),
+  ]
+  for pair in feature_pairs {
+    let (k, js) = pair
+    out.push("    \{k}: \{use_feature(js)},")
+  }
+  out.push("  },")
+  out.push("}")
+  @stdio.stdout.text.write(out.join("\n") + "\n")
+}

@@ -1,0 +1,156 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+let pegjs_repo : String = "https://github.com/pegjs/pegjs"
+
+///|
+let pegjs_commit : String = "b7b87ea8aeeaa1caf096e2da99fd95a971890ca1"
+
+///|
+async fn run_cmd(
+  prog : String,
+  args : Array[String],
+  cwd? : StringView,
+  extra_env? : Map[String, String],
+) -> Unit {
+  ignore(
+    @process.run(
+      prog,
+      args,
+      cwd?,
+      extra_env?,
+      stdin=Inherit,
+      stdout=Inherit,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    ),
+  )
+}
+
+///|
+async fn run_to_file(
+  prog : String,
+  args : Array[String],
+  out_path : String,
+) -> Unit {
+  let res = @process.run(
+    prog,
+    args,
+    stdin=Inherit,
+    stdout=Collect,
+    stderr=Inherit,
+    accepted_exit_code=code => code == 0,
+  )
+  @fs.write_text(out_path, res.stdout_text())
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() >= 2 && (args[1] == "-h" || args[1] == "--help") {
+    @stdio.stdout.text.write(
+      "Usage: moon run --target native tools/regenerate.mbtx\n" +
+      "Regenerates every generated file from the pinned reference PEG.js implementation.\n",
+    )
+    return
+  }
+  if !@fs.exists("moon.mod") {
+    @stdio.stderr.text.write(
+      "tools/regenerate.mbtx must be run from the repository root (moon.mod not found).\n",
+    )
+    @env.exit(1)
+  }
+
+  if !@fs.exists(".repos/pegjs/.git") {
+    run_cmd("git", ["init", "-q", ".repos/pegjs"])
+    run_cmd("git", ["-C", ".repos/pegjs", "remote", "add", "origin", pegjs_repo])
+  }
+  let head_res = @process.run(
+    "git",
+    ["-C", ".repos/pegjs", "rev-parse", "HEAD"],
+    stdout=Collect,
+    stderr=Discard,
+    accepted_exit_code=_ => true,
+  )
+  let current_head = if head_res.exit_code == 0 {
+    head_res.stdout_text().trim().to_owned()
+  } else {
+    ""
+  }
+  if current_head != pegjs_commit {
+    run_cmd("git", [
+      "-C", ".repos/pegjs", "fetch", "-q", "--depth", "1", "origin", pegjs_commit,
+    ])
+    run_cmd("git", ["-C", ".repos/pegjs", "checkout", "-q", "FETCH_HEAD"])
+  }
+
+  run_cmd(
+    "npm",
+    ["ci", "--no-audit", "--no-fund", "--loglevel=error"],
+    cwd="tools",
+  )
+  @fs.symlink(
+    target="../../.repos/pegjs/packages/pegjs",
+    "tools/node_modules/pegjs",
+    force_symlink=true,
+  )
+
+  // Record the upstream test suite's interactions with PEG.js.
+  run_cmd(
+    "../../tools/node_modules/.bin/mocha",
+    [
+      "--reporter", "dot", "--require", "../../tools/harvest.js", "test/**/*.spec.js",
+    ],
+    cwd=".repos/pegjs",
+    extra_env={
+      "HARVEST_OUT": "../../tools/corpus.jsonl",
+      "NODE_PATH": "../../tools/node_modules",
+    },
+  )
+
+  run_to_file("node", ["tools/gen-unicode.js"], "runtime/unicode_tables.mbt")
+  run_to_file(
+    "node",
+    ["tools/gen-case-fixtures.js"],
+    "runtime/case_fixture_test.mbt",
+  )
+  run_to_file(
+    "moon",
+    [
+      "run", "--target", "native", "tools/gen-program.mbtx", "--", ".repos/pegjs/src/parser.pegjs",
+      "meta_program", "{\"features\":{\"offset\":false,\"range\":false,\"expected\":false}}",
+    ],
+    "parser/meta_program.mbt",
+  )
+  run_to_file(
+    "moon",
+    ["run", "--target", "native", "tools/gen-meta-source.mbtx"],
+    "parser/meta_grammar_source.mbt",
+  )
+  run_cmd("moon", ["run", "--target", "native", "tools/gen-fixtures.mbtx"])
+  run_cmd("moon", ["run", "--target", "native", "tools/gen-self-host.mbtx"])
+
+  run_cmd("moon", ["build", "--target", "native", "cmd/pegmbt"])
+  let pegmbt = "_build/native/debug/build/cmd/pegmbt/pegmbt.exe"
+  run_cmd(pegmbt, ["examples/arithmetics/arithmetics.pegjs"])
+  run_cmd(pegmbt, ["examples/json/json.pegjs"])
+  run_cmd(pegmbt, ["internal/self_host/parser.pegjs", "--value-type", "Meta"])
+  run_cmd(pegmbt, [
+    "internal/codegen_regress/regress.pegjs", "--name-prefix", "speed_", "-o", "internal/codegen_regress/speed_parser.mbt",
+  ])
+  run_cmd(pegmbt, [
+    "internal/codegen_regress/regress.pegjs", "--name-prefix", "size_", "-O", "size",
+    "-o", "internal/codegen_regress/size_parser.mbt",
+  ])
+  run_cmd("moon", ["run", "--target", "native", "tools/gen-codegen-corpus.mbtx"])
+
+  run_cmd("moon", ["fmt"])
+  run_cmd("moon", ["info"])
+}
