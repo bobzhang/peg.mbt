@@ -1,10 +1,9 @@
 import {
-  "moonbitlang/async",
   "bobzhang/peg",
   "bobzhang/peg/cli",
   "bobzhang/peg/codegen",
   "moonbitlang/x/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/env",
 }
 
