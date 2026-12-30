@@ -6,7 +6,7 @@ fn read_file(file : String) -> String raise {
 
 ///|
 async fn fail_with(message : String) -> Unit {
-  @stdio.stderr.write(message + "\n")
+  @stdio.stderr.text.write(message + "\n")
   @env.exit(1)
 }
 
@@ -20,9 +20,9 @@ async fn main_async() -> Unit {
     }
   }
   match command {
-    Help => @stdio.stdout.write(@cli.usage)
+    Help => @stdio.stdout.text.write(@cli.usage)
     Version =>
-      @stdio.stdout.write(
+      @stdio.stdout.text.write(
         "peg.mbt v\{@codegen.version} (PEG.js v\{@peg.version})\n",
       )
     Generate(options) => {
@@ -30,7 +30,7 @@ async fn main_async() -> Unit {
       // Standard input is a stream (possibly a pipe): read it to the end.
       let grammar = try {
         if input == "-" {
-          @stdio.stdin.read_all().text()
+          @stdio.stdin.text.read_all()
         } else {
           read_file(input)
         }
@@ -48,7 +48,7 @@ async fn main_async() -> Unit {
       }
       let output = options.output_file.unwrap()
       if output == "-" {
-        @stdio.stdout.write(source)
+        @stdio.stdout.text.write(source)
       } else {
         @fs.write_string_to_file(output, source) catch {
           _ => fail_with("Can't write to file \"\{output}\".")
@@ -59,6 +59,6 @@ async fn main_async() -> Unit {
 }
 
 ///|
-fn main {
-  @async.run_async_main(main_async)
+async fn main {
+  main_async()
 }

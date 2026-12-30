@@ -16,5 +16,4 @@ warnings = "-implicit_impl_as_method"
 
 import {
   "moonbitlang/x@0.5.10",
-  "moonbitlang/async@0.22.11",
 }
